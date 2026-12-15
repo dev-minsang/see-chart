@@ -1,0 +1,8 @@
+# 24GB VM에서 Airflow와 같이 쓰는 기준. 데이터는 수 GB 수준.
+[mysqld]
+innodb_buffer_pool_size = 4G
+innodb_log_file_size = 512M
+innodb_flush_log_at_trx_commit = 2   # 배치 적재 속도 우선. 장애 시 최대 1초 유실, 재수집으로 복구 가능.
+max_connections = 100
+default_time_zone = '+09:00'
+local_infile = 0

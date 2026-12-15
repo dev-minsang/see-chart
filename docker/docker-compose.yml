@@ -1,0 +1,159 @@
+# Oracle Cloud Always Free ARM(A1.Flex 4 OCPU / 24GB) 한 대에 올리는 구성
+#  - Airflow 3.4 LocalExecutor (Celery/Redis 없음)
+#  - Airflow 메타DB: Postgres (Airflow는 MariaDB를 메타DB로 공식 지원하지 않음)
+#  - 서비스 데이터: MariaDB 11.8 LTS
+# 모든 포트는 127.0.0.1에만 바인딩한다. 원격 접속은 SSH 터널로.
+#   ssh -L 8080:localhost:8080 ubuntu@<VM_IP>
+name: kchart
+
+x-airflow-common: &airflow-common
+  build:
+    context: ..
+    dockerfile: docker/airflow/Dockerfile
+  image: kchart-airflow:latest
+  env_file:
+    - ../.env
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USER:-admin}:admin
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/config/simple_auth_passwords.json
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_META_DB_PASSWORD}@airflow-meta-db/airflow
+    AIRFLOW__CORE__FERNET_KEY: ${FERNET_KEY}
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Seoul
+    AIRFLOW__CORE__PARALLELISM: '8'
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: 'http://airflow-apiserver:8080/execution/'
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+    AIRFLOW__LOGGING__DELETE_LOCAL_LOGS: 'true'
+    MARIADB_HOST: mariadb
+    MARIADB_PORT: '3306'
+    # 국면 모듈(kospi_regime)은 SQLAlchemy URL을 쓴다. 비밀번호는 영숫자만(URL 인코딩 회피)
+    MARIADB_URL: mysql+pymysql://${MARIADB_USER:-kchart}:${MARIADB_PASSWORD}@mariadb:3306/${MARIADB_DATABASE:-kchart}
+    KCHART_OUT_DIR: /opt/airflow/out
+    TZ: Asia/Seoul
+  volumes:
+    - ../dags:/opt/airflow/dags
+    - ../src:/opt/kchart/src
+    - ../sql:/opt/kchart/sql
+    - ../site:/opt/kchart/site
+    - ../scripts:/opt/kchart/scripts:ro
+    - ../config:/opt/airflow/config
+    - airflow-logs:/opt/airflow/logs
+    - kchart-out:/opt/airflow/out
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on: &airflow-common-depends-on
+    airflow-meta-db:
+      condition: service_healthy
+    mariadb:
+      condition: service_healthy
+
+services:
+  airflow-meta-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_META_DB_PASSWORD}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-meta-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+    restart: always
+
+  mariadb:
+    image: mariadb:11.8
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-kchart}
+      MARIADB_USER: ${MARIADB_USER:-kchart}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      TZ: Asia/Seoul
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./mariadb/conf.d:/etc/mysql/conf.d:ro
+      # 최초 기동(빈 볼륨)일 때만 실행된다. 이후 스키마 변경은 sql/ 마이그레이션으로.
+      - ../sql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+    restart: always
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        mkdir -p /opt/airflow/{logs,out,config}
+        chown -R "${AIRFLOW_UID:-50000}:0" /opt/airflow/logs /opt/airflow/out
+        /entrypoint airflow version
+    environment:
+      <<: *airflow-common-env
+      _AIRFLOW_DB_MIGRATE: 'true'
+    user: "0:0"
+    depends_on:
+      airflow-meta-db:
+        condition: service_healthy
+
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  airflow-meta-db:
+  mariadb-data:
+  airflow-logs:
+  kchart-out:

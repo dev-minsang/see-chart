@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+out/
+logs/
+config/simple_auth_passwords.json
+config/airflow.cfg

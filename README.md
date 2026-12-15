@@ -1,0 +1,73 @@
+# see-chart
+
+코스피 보통주 일봉을 국면별로 분류하고 LLM 해설을 붙여 정적 사이트로 보여주는 서비스의 배치·화면 저장소.
+예측·추천이 아니라 **현재 국면 진단**입니다.
+
+## 구조
+
+```
+dags/                 Airflow DAG (호출만, 로직은 src/)
+  kospi_daily.py      평일 18:00 KST: 수집→적재→지표→판정→패턴→해설→JSON→배포
+  kospi_backfill.py   수동: 10년 백필(종목 배치 단위 매핑)
+  mariadb_backup.py   매일 03:30 KST: 덤프 → VM 밖 오브젝트 스토리지
+src/
+  kchart/             배치 공통: 설정, DB, 수집·적재, JSON 내보내기, 배포
+  kospi_regime/       1단 국면·2단 이벤트 판정 (국면 스레드)
+  chartlab/           3단 패턴·LLM 해설 (패턴·해설 스레드)
+sql/001_schema.sql    MariaDB DDL (최초 기동 시 자동 적용)
+site/                 정적 화면. 배치가 site/data/ 를 채워 공개 Pages 저장소로 배포
+docs/                 정의서·JSON 스키마 등 문서
+docker/               docker-compose (Airflow 3.4 LocalExecutor + MariaDB 11.8 + Postgres 메타DB)
+scripts/              VM 초기 설정, 백업·복원
+tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
+```
+
+각 패키지는 Airflow 없이도 돌아가야 합니다. DAG 태스크는 `kchart.classify`, `kchart.patterns`,
+`kchart.commentary` 의 함수를 부르고, 이 함수들이 `kospi_regime` / `chartlab` 을 호출합니다(연결 전에는 건너뜀).
+
+## 테이블
+
+| 테이블 | 내용 | 쓰는 쪽 |
+| --- | --- | --- |
+| stock_master | 종목 마스터, 구조적 제외 사유(우선주·스팩·리츠·인프라) | 수집 |
+| daily_price | 수정주가 일봉 (ticker, trade_date) | 수집 |
+| adjust_event | 수정주가 이벤트 감지·재적재 로그 | 수집 |
+| daily_regime | 1단 국면 + 근거 지표 + halted | kospi_regime |
+| daily_tag | 2단 이벤트 태그 + evidence JSON | kospi_regime |
+| pattern_track | 3단 패턴 상태 추적 (UNIQUE ticker, pattern, start_date, rule_ver) | chartlab |
+| daily_commentary | LLM 해설 (trade_date, ticker), 입력 JSON·검증 결과 | chartlab |
+| batch_run | 태스크별 건수·실패 감사 로그 | DAG 공통 |
+
+## 서버 (Oracle Cloud 상시 무료 ARM)
+
+1. VM.Standard.A1.Flex(4 OCPU / 24GB, Ubuntu 24.04) 생성, 보안 목록은 22번만 개방
+2. `ssh ubuntu@<IP> 'bash -s' < scripts/oci_bootstrap.sh`
+3. VM에서 `git clone` 후 `cp .env.example .env` 하고 값 채우기 (비밀번호는 영숫자만)
+4. `cd docker && docker compose up -d --build`
+5. 접속: `ssh -L 8080:localhost:8080 ubuntu@<IP>` 후 http://localhost:8080
+   로그인 비밀번호는 `config/simple_auth_passwords.json`
+6. `kospi_backfill` 을 수동 실행(10년, 수십 분~수 시간) → 끝나면 `kospi_daily`, `mariadb_backup` 일시정지 해제
+
+주의
+- 상시 무료 인스턴스는 7일간 CPU·네트워크·메모리 사용이 매우 낮으면 Oracle이 회수할 수 있습니다.
+  계정을 Pay As You Go로 올리면(무료 한도 안에서는 과금 없음) 회수 대상에서 빠집니다.
+- 무료 GitHub 계정은 비공개 저장소에서 Pages를 쓸 수 없어, 화면은 별도 공개 저장소(`PAGES_REPO`)의
+  `gh-pages` 브랜치로 매일 커밋 1개짜리로 덮어써 배포합니다.
+- 수집처·KRX 데이터 라이선스는 공개 전에 확인합니다.
+
+## 백업
+
+`BACKUP_REMOTE` (rclone 원격)에 `daily/` 35일, `monthly/`(매월 1일) 400일 보관.
+기본 권장은 OCI Object Storage(상시 무료 20GB, S3 호환), 계정 단위 장애까지 대비하려면 Cloudflare R2.
+복원: `scripts/restore_mariadb.sh kchart-20261215.sql.gz`
+
+## 개발
+
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
+pytest                                   # 단위 테스트
+docker run -d --name kc-maria -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=kchart \
+  -e MARIADB_USER=kchart -e MARIADB_PASSWORD=kcpw -p 127.0.0.1:3307:3306 \
+  -v $PWD/sql:/docker-entrypoint-initdb.d:ro mariadb:11.8 --collation-server=utf8mb4_unicode_ci
+KCHART_IT=1 MARIADB_PORT=3307 MARIADB_PASSWORD=kcpw pytest   # DB 통합 테스트
+```

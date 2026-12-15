@@ -1,0 +1,8 @@
+# Airflow 이미지에 추가로 까는 런타임 의존성 (Airflow 제약 파일로 버전 고정)
+pandas
+numpy
+pymysql
+requests
+sqlalchemy
+pykrx
+google-genai
