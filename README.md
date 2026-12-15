@@ -7,14 +7,14 @@
 
 ```
 dags/                 Airflow DAG (호출만, 로직은 src/)
-  kospi_daily.py      평일 18:00 KST: 수집→적재→지표→판정→패턴→해설→JSON→배포
+  kospi_daily.py      매일 14:00(fsc) / 평일 18:00(naver·pykrx): 수집→적재→판정→패턴→해설→JSON→배포
   kospi_backfill.py   수동: 10년 백필(종목 배치 단위 매핑)
   mariadb_backup.py   매일 03:30 KST: 덤프 → VM 밖 오브젝트 스토리지
 src/
   kchart/             배치 공통: 설정, DB, 수집·적재, JSON 내보내기, 배포
   kospi_regime/       1단 국면·2단 이벤트 판정 (국면 스레드)
   chartlab/           3단 패턴·LLM 해설 (패턴·해설 스레드)
-sql/001_schema.sql    MariaDB DDL (최초 기동 시 자동 적용)
+sql/                  MariaDB DDL 001·002 (최초 기동 시 자동 적용)
 site/                 정적 화면. 배치가 site/data/ 를 채워 공개 Pages 저장소로 배포
 docs/                 정의서·JSON 스키마 등 문서
 docker/               docker-compose (Airflow 3.4 LocalExecutor + MariaDB 11.8 + Postgres 메타DB)
@@ -54,6 +54,20 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
 - 무료 GitHub 계정은 비공개 저장소에서 Pages를 쓸 수 없어, 화면은 별도 공개 저장소(`PAGES_REPO`)의
   `gh-pages` 브랜치로 매일 커밋 1개짜리로 덮어써 배포합니다.
 - 수집처·KRX 데이터 라이선스는 공개 전에 확인합니다.
+
+## 수집처
+
+`KCHART_PRICE_SOURCE` 하나로 바꾼다(`src/kchart/collect/source.py`).
+
+| 값 | 원천 | 용도 |
+| --- | --- | --- |
+| `fsc` | 공공데이터포털 「금융위원회_주식시세정보」(KRX 출처). 키 `DATA_GO_KR_SERVICE_KEY` | 공개 서비스 |
+| `naver` | 네이버 차트 수정주가 + FDR 상장 목록 캐시 | 개발·검증 |
+| `pykrx` | KRX 정보데이터시스템 (`KRX_ID`/`KRX_PW`) | 개발·검증 |
+
+`fsc` 는 D일 데이터가 다음 영업일 13시 이후 올라와서 일일 DAG가 14:00에 돌고, 마지막 적재일 이후 빈 거래일을 따라잡는다.
+원천이 비수정 가격이라 `daily_price_raw`에 쌓고, 기준가(종가-대비)와 전일 종가의 비율로 분할·증자 등을 찾아
+`daily_price`(수정주가)를 DB 안에서 직접 계산한다. 과거 데이터 시작일은 키 발급 후 확인이 필요하다.
 
 ## 백업
 
