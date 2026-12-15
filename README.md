@@ -72,6 +72,8 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
 ### fsc 키 설정과 첫 확인
 
 1. 공공데이터포털 마이페이지에서 「금융위원회_주식시세정보」 **일반 인증키(Decoding)** 를 복사한다.
+   Encoding 키(`%2B` 등이 들어간 값)를 그대로 넣으면 이중 인코딩으로 `SERVICE_KEY_IS_NOT_REGISTERED` 가 난다
+   (어댑터가 `%` 가 보이면 자동으로 디코딩하고 앞뒤 공백도 strip 하지만, Decoding 키를 쓰는 것이 원칙).
 2. VM의 `.env` 에 `KCHART_PRICE_SOURCE=fsc`, `DATA_GO_KR_SERVICE_KEY=<키>` 를 넣는다(저장소에 커밋 금지).
    승인 직후에는 키가 동작하기까지 시간이 걸릴 수 있다.
 3. 컨테이너를 다시 올린 뒤 확인 스크립트를 실행한다.

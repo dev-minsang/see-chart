@@ -35,10 +35,13 @@ PRICE_COLS = ["ticker", "trade_date", "open", "high", "low", "close", "volume", 
 
 # ---------------------------------------------------------------- API
 def _key() -> str:
+    """Decoding 키를 쓴다. requests 가 params 를 인코딩하므로 Encoding 키(%2B 등)를 그대로 넣으면
+    이중 인코딩되어 SERVICE_KEY_IS_NOT_REGISTERED 가 난다. 실수로 넣었으면 여기서 되돌린다."""
+    from urllib.parse import unquote
     k = os.environ.get("DATA_GO_KR_SERVICE_KEY", "").strip()
     if not k:
         raise RuntimeError("DATA_GO_KR_SERVICE_KEY 미설정 (공공데이터포털 인증키)")
-    return k
+    return unquote(k) if "%" in k else k
 
 
 def _num(v, cast=float):

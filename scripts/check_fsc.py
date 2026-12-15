@@ -2,6 +2,7 @@
 
     docker compose -f docker/docker-compose.yml run --rm --no-deps airflow-scheduler \
         python /opt/kchart/scripts/check_fsc.py
+    # 로컬 PC: pip install pandas requests pymysql && DATA_GO_KR_SERVICE_KEY=... python scripts/check_fsc.py
 
 확인하는 것
 1. 키·엔드포인트가 맞는지 (최근 영업일 호출이 성공하고 건수가 수백 건인지)
@@ -13,7 +14,10 @@ from __future__ import annotations
 import datetime as dt
 import sys
 
+from pathlib import Path
+
 sys.path.insert(0, "/opt/kchart/src")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))   # 로컬 PC에서 실행할 때
 
 from kchart.collect import fsc  # noqa: E402
 
@@ -26,6 +30,22 @@ def probe(d: dt.date) -> list[dict]:
     except Exception as e:  # noqa: BLE001
         print(f"  {d}: 호출 실패 {e}")
         return []
+
+
+def span_for_ticker(ticker: str = "005930") -> None:
+    """기간 조회(beginBasDt~endBasDt)로 한 종목의 전체 건수와 양 끝 날짜를 본다."""
+    import os
+    import requests
+    url = os.environ.get("FSC_PRICE_URL", fsc.DEFAULT_URL)
+    base = {"serviceKey": fsc._key(), "resultType": "json", "likeSrtnCd": ticker,
+            "beginBasDt": "20000101", "endBasDt": dt.date.today().strftime("%Y%m%d"), "numOfRows": 1}
+    items, total = fsc._items(requests.get(url, params={**base, "pageNo": 1}, timeout=60).json())
+    if not total:
+        print(f"  {ticker} 기간 조회 0건")
+        return
+    last_items, _ = fsc._items(requests.get(url, params={**base, "pageNo": total}, timeout=60).json())
+    ends = sorted(x["basDt"] for x in items + last_items)
+    print(f"  {ticker} 기간 조회: {total}거래일, 양 끝 {ends[0]} ~ {ends[-1]} (약 {total / 245:.1f}년)")
 
 
 def first_trading_day_with_data(year: int) -> dt.date | None:
@@ -62,6 +82,10 @@ def main() -> int:
           f" 기준가 {sample['base_price']}")
 
     print("3) 과거 데이터 시작 시점")
+    try:
+        span_for_ticker()
+    except Exception as e:  # noqa: BLE001
+        print(f"  기간 조회 실패: {e}")
     ok_2016 = first_trading_day_with_data(2016)
     print(f"  2016년: {'있음 (' + str(ok_2016) + ')' if ok_2016 else '없음'}")
     if not ok_2016:
