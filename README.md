@@ -76,6 +76,35 @@ VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM6
   `docker compose cp airflow-scheduler:/opt/airflow/out/site/data ./site-data` 로 꺼내 볼 수 있다.
 - 정지 `docker compose down`, 데이터까지 지우기 `docker compose down -v` (복구 불가).
 
+## 로컬 → VM 이전
+
+로컬과 VM은 같은 `docker/docker-compose.yml`, 같은 `.env` 키를 쓴다(둘 다 ARM64라 이미지도 같다).
+옮길 것은 `.env` 와 MariaDB 데이터뿐이고, Airflow 메타DB(실행 이력)는 새로 시작한다.
+
+1. VM 준비: 아래 '서버' 1~2단계(부트스트랩)까지
+2. 맥에서 배치를 멈추고 덤프
+   ```bash
+   cd docker
+   docker compose stop airflow-scheduler airflow-dag-processor airflow-apiserver
+   docker compose exec -T mariadb sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
+       --single-transaction --routines --triggers --hex-blob "$MARIADB_DATABASE"' | gzip > ../kchart-migrate.sql.gz
+   ```
+3. 파일 옮기기: `scp ../kchart-migrate.sql.gz ../.env ubuntu@<VM_IP>:~/` (.env 는 git에 올리지 않는다)
+4. VM에서 기동 후 복원
+   ```bash
+   git clone https://github.com/dev-minsang/see-chart.git && cd see-chart && mv ~/.env .
+   cd docker && docker compose up -d --build
+   gzip -dc ~/kchart-migrate.sql.gz | docker compose exec -T mariadb \
+       sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+   ```
+   (빈 DB에 스키마가 먼저 만들어져 있어도 덤프가 테이블을 지우고 다시 만든다)
+5. Airflow UI에서 `kospi_daily`, `mariadb_backup` 일시정지 해제. `kospi_daily` 는 DB의 마지막 적재일 다음 날부터
+   자동으로 따라잡으므로 이전 사이 빈 날짜를 따로 메울 필요가 없다.
+6. 맥 쪽은 `docker compose down` 으로 끈다. **두 곳에서 동시에 돌리지 않는다**(배포 저장소에 서로 덮어씀).
+
+VM에서 달라지는 값은 보통 `.env` 의 `MARIADB_HOST_PORT`(3306), `BACKUP_REMOTE`·`RCLONE_CONFIG_BACKUP_*` 정도다.
+MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 맞춰 늘려도 된다.
+
 ## 서버 (Oracle Cloud 상시 무료 ARM)
 
 1. VM.Standard.A1.Flex(4 OCPU / 24GB, Ubuntu 24.04) 생성, 보안 목록은 22번만 개방
