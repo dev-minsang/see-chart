@@ -1,10 +1,12 @@
-"""정적 사이트 배포: site/ 화면 파일(site/data 제외) + 배치가 생성한 data/ 를 공개 Pages 저장소의 브랜치로 force-push.
+"""정적 사이트 배포: site/ 화면 파일(site/data 샘플 제외) + 배치가 생성한 data/ 를 합쳐 올린다.
 
-- 코드 저장소는 비공개로 두고, 화면만 별도 공개 저장소(PAGES_REPO)에서 GitHub Pages로 서빙한다
-  (무료 계정은 비공개 저장소에서 Pages를 쓸 수 없음).
-- 매일 커밋 1개짜리 orphan 브랜치로 덮어써 저장소 용량이 쌓이지 않게 한다.
-- 토큰은 해당 저장소 하나에만 Contents 쓰기 권한을 준 fine-grained PAT. argv에 남지 않게
-  GIT_CONFIG_* 환경변수로 헤더를 넘긴다.
+배포 대상(DEPLOY_TARGET)
+- cloudflare (기본): Cloudflare Pages Direct Upload. `wrangler pages deploy` 로 올린다.
+  무료 플랜도 상업적 이용 가능(광고 대비), 개인 도메인은 Cloudflare 대시보드에서 프로젝트에 연결.
+  필요: CLOUDFLARE_API_TOKEN(권한: Account › Cloudflare Pages › Edit), CLOUDFLARE_ACCOUNT_ID, CF_PAGES_PROJECT
+- github: 별도 공개 저장소(PAGES_REPO)의 gh-pages 브랜치로 force-push (예전 방식, 대체 수단)
+- none: 생성만 하고 올리지 않음
+필요한 값이 비어 있으면 실패 대신 경고를 남기고 건너뛴다(로컬 실행용).
 """
 from __future__ import annotations
 
@@ -21,44 +23,73 @@ from ..config import settings
 
 log = logging.getLogger(__name__)
 
+MARKER = "summary.json"   # export 가 끝났는지 확인하는 파일
+
+
+def _assemble(site_dir: Path, data_dir: Path, dest: Path) -> None:
+    if site_dir.exists():
+        shutil.copytree(site_dir, dest, ignore=shutil.ignore_patterns("data", ".gitkeep"))
+    else:
+        dest.mkdir(parents=True)
+    shutil.copytree(data_dir, dest / "data", dirs_exist_ok=True)
+
+
+def _cloudflare(site: Path, as_of: dt.date) -> dict:
+    project = os.environ.get("CF_PAGES_PROJECT")
+    if not (project and os.environ.get("CLOUDFLARE_API_TOKEN") and os.environ.get("CLOUDFLARE_ACCOUNT_ID")):
+        log.warning("CF_PAGES_PROJECT/CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID 미설정: 배포 건너뜀")
+        return {"published": False}
+    branch = os.environ.get("CF_PAGES_BRANCH", "main")   # 프로젝트의 production 브랜치와 같아야 본 도메인에 반영
+    cmd = ["wrangler", "pages", "deploy", str(site), f"--project-name={project}", f"--branch={branch}",
+           f"--commit-message=data {as_of.isoformat()}", "--commit-dirty=true"]
+    # 토큰은 환경변수로만 넘긴다(argv·로그에 남지 않게)
+    r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "WRANGLER_SEND_METRICS": "false"})
+    if r.returncode != 0:
+        raise RuntimeError(f"wrangler pages deploy 실패: {r.stderr[-1500:]}")
+    url = next((w for w in r.stdout.split() if w.startswith("https://")), None)
+    log.info("Cloudflare Pages 배포 완료: %s (%s)", project, url)
+    return {"published": True, "target": "cloudflare", "project": project, "url": url}
+
 
 def _git(args: list[str], cwd: Path, env: dict) -> None:
     subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True)
 
 
-def publish(as_of: dt.date, site_dir: Path, out_dir: Path | None = None) -> dict:
-    repo = os.environ.get("PAGES_REPO")            # 예: dev-minsang/kospi-chart-site
-    token = os.environ.get("PAGES_TOKEN")
+def _github(site: Path, as_of: dt.date) -> dict:
+    repo, token = os.environ.get("PAGES_REPO"), os.environ.get("PAGES_TOKEN")
     branch = os.environ.get("PAGES_BRANCH", "gh-pages")
-    data_dir = Path(out_dir or settings().out_dir) / "site" / "data"
     if not repo or not token:
-        log.warning("PAGES_REPO/PAGES_TOKEN 미설정: 배포 건너뜀 (생성물: %s)", data_dir)
+        log.warning("PAGES_REPO/PAGES_TOKEN 미설정: 배포 건너뜀")
         return {"published": False}
-    if not (data_dir / "meta.json").exists():
-        raise FileNotFoundError(f"{data_dir}/meta.json 없음: export 단계가 먼저 성공해야 함")
+    (site / ".nojekyll").write_text("")
+    if cname := os.environ.get("PAGES_CNAME"):
+        (site / "CNAME").write_text(cname + "\n")
+    auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    env = {**os.environ,
+           "GIT_CONFIG_COUNT": "1",
+           "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+           "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {auth}",
+           "GIT_AUTHOR_NAME": "kchart-bot", "GIT_AUTHOR_EMAIL": "kchart-bot@users.noreply.github.com",
+           "GIT_COMMITTER_NAME": "kchart-bot", "GIT_COMMITTER_EMAIL": "kchart-bot@users.noreply.github.com"}
+    _git(["init", "-q", "-b", branch], site, env)
+    _git(["add", "-A"], site, env)
+    _git(["commit", "-q", "-m", f"data {as_of.isoformat()}"], site, env)
+    _git(["push", "-q", "--force", f"https://github.com/{repo}.git", f"{branch}:{branch}"], site, env)
+    log.info("GitHub Pages 배포 완료: %s@%s", repo, branch)
+    return {"published": True, "target": "github", "repo": repo}
 
+
+def publish(as_of: dt.date, site_dir: Path, out_dir: Path | None = None) -> dict:
+    target = os.environ.get("DEPLOY_TARGET", "cloudflare").lower()
+    data_dir = Path(out_dir or settings().out_dir) / "site" / "data"
+    if target == "none":
+        log.info("DEPLOY_TARGET=none: 배포 건너뜀 (생성물: %s)", data_dir)
+        return {"published": False}
+    if not (data_dir / MARKER).exists():
+        raise FileNotFoundError(f"{data_dir}/{MARKER} 없음: export 단계가 먼저 성공해야 함")
     with tempfile.TemporaryDirectory() as td:
         site = Path(td) / "site"
-        if site_dir.exists():
-            # 저장소의 site/data(샘플)는 빼고 배치 생성물로 채운다
-            shutil.copytree(site_dir, site, ignore=shutil.ignore_patterns("data"))
-        else:
-            site.mkdir()
-        shutil.copytree(data_dir, site / "data", dirs_exist_ok=True)
-        (site / ".nojekyll").write_text("")
-        if cname := os.environ.get("PAGES_CNAME"):
-            (site / "CNAME").write_text(cname + "\n")
-
-        auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-        env = {**os.environ,
-               "GIT_CONFIG_COUNT": "1",
-               "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
-               "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {auth}",
-               "GIT_AUTHOR_NAME": "kchart-bot", "GIT_AUTHOR_EMAIL": "kchart-bot@users.noreply.github.com",
-               "GIT_COMMITTER_NAME": "kchart-bot", "GIT_COMMITTER_EMAIL": "kchart-bot@users.noreply.github.com"}
-        _git(["init", "-q", "-b", branch], site, env)
-        _git(["add", "-A"], site, env)
-        _git(["commit", "-q", "-m", f"data {as_of.isoformat()}"], site, env)
-        _git(["push", "-q", "--force", f"https://github.com/{repo}.git", f"{branch}:{branch}"], site, env)
-    log.info("배포 완료: %s@%s (%s)", repo, branch, as_of)
-    return {"published": True, "repo": repo, "branch": branch}
+        _assemble(site_dir, data_dir, site)
+        if target == "github":
+            return _github(site, as_of)
+        return _cloudflare(site, as_of)

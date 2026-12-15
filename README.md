@@ -15,7 +15,7 @@ src/
   kospi_regime/       1단 국면·2단 이벤트 판정 (국면 스레드)
   chartlab/           3단 패턴·LLM 해설 (패턴·해설 스레드)
 sql/                  MariaDB DDL 001·002 (최초 기동 시 자동 적용)
-site/                 정적 화면. 배치가 site/data/ 를 채워 공개 Pages 저장소로 배포
+site/                 정적 화면. 배치가 data/ 를 만들어 함께 Cloudflare Pages로 배포
 docs/                 정의서·JSON 스키마 등 문서
 docker/               docker-compose (Airflow 3.4 LocalExecutor + MariaDB 11.8 + Postgres 메타DB)
 scripts/              VM 초기 설정, 백업·복원
@@ -72,8 +72,9 @@ VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM6
 - 맥이 잠자기 중이면 14:00 일일 실행이 그 시각에 돌지 않는다. `kospi_daily` 는 다음 실행 때 빠진 거래일을 모두
   따라잡으므로 데이터가 비지는 않는다. 매일 반영이 필요하면 VM으로 옮긴다(아래).
 - `mariadb_backup` 은 rclone 원격(`BACKUP_REMOTE`) 설정 전에는 실패하므로 로컬에서는 일시정지 상태로 둔다.
-- 정적 사이트 배포(`publish`)는 `PAGES_REPO`/`PAGES_TOKEN` 이 비어 있으면 건너뛰고, 생성물은
+- 정적 사이트 배포(`publish`)는 Cloudflare 값(`CLOUDFLARE_API_TOKEN` 등)이 비어 있으면 건너뛰고, 생성물은
   `docker compose cp airflow-scheduler:/opt/airflow/out/site/data ./site-data` 로 꺼내 볼 수 있다.
+  배포 설정은 아래 '정적 사이트 배포(Cloudflare Pages)'.
 - 정지 `docker compose down`, 데이터까지 지우기 `docker compose down -v` (복구 불가).
 
 ## 로컬 → VM 이전
@@ -100,7 +101,7 @@ VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM6
    (빈 DB에 스키마가 먼저 만들어져 있어도 덤프가 테이블을 지우고 다시 만든다)
 5. Airflow UI에서 `kospi_daily`, `mariadb_backup` 일시정지 해제. `kospi_daily` 는 DB의 마지막 적재일 다음 날부터
    자동으로 따라잡으므로 이전 사이 빈 날짜를 따로 메울 필요가 없다.
-6. 맥 쪽은 `docker compose down` 으로 끈다. **두 곳에서 동시에 돌리지 않는다**(배포 저장소에 서로 덮어씀).
+6. 맥 쪽은 `docker compose down` 으로 끈다. **두 곳에서 동시에 돌리지 않는다**(같은 Pages 프로젝트에 서로 덮어씀).
 
 VM에서 달라지는 값은 보통 `.env` 의 `MARIADB_HOST_PORT`(3306), `BACKUP_REMOTE`·`RCLONE_CONFIG_BACKUP_*` 정도다.
 MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 맞춰 늘려도 된다.
@@ -118,9 +119,44 @@ MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 �
 주의
 - 상시 무료 인스턴스는 7일간 CPU·네트워크·메모리 사용이 매우 낮으면 Oracle이 회수할 수 있습니다.
   계정을 Pay As You Go로 올리면(무료 한도 안에서는 과금 없음) 회수 대상에서 빠집니다.
-- 무료 GitHub 계정은 비공개 저장소에서 Pages를 쓸 수 없어, 화면은 별도 공개 저장소(`PAGES_REPO`)의
-  `gh-pages` 브랜치로 매일 커밋 1개짜리로 덮어써 배포합니다.
+- 화면은 Cloudflare Pages로 배포합니다(아래). 저장소는 비공개 그대로 둡니다.
 - 수집처·KRX 데이터 라이선스는 공개 전에 확인합니다.
+
+## 정적 사이트 배포 (Cloudflare Pages)
+
+배치의 마지막 `publish` 단계가 `site/`(샘플 `site/data` 제외) + 생성한 `data/` 를 묶어
+`wrangler pages deploy` 로 올린다(Direct Upload, 이미지에 Node 22 + wrangler 4 포함). 저장소를 연결하지 않으므로
+see-chart 는 비공개로 두고, Cloudflare 무료 플랜이라 나중에 광고를 붙여도 약관상 문제가 없다.
+
+사용자가 한 번 해 둘 일
+1. https://dash.cloudflare.com 가입(무료). 오른쪽 위 계정 메뉴 또는 Workers & Pages 개요 화면에서 **Account ID** 복사
+2. **API 토큰**: My Profile › API Tokens › Create Token › Custom token
+   - 권한: `Account` · `Cloudflare Pages` · `Edit` 하나만, Account Resources는 내 계정만
+   - 만든 토큰은 한 번만 보이므로 바로 `.env` 에 넣는다
+3. **Pages 프로젝트 만들기**(둘 중 하나)
+   - 대시보드: Workers & Pages › Create › Pages › *Upload assets* › 이름 `see-chart` › 아무 폴더나 한 번 올려 생성
+   - 또는 맥에서: `npx wrangler@4 pages project create see-chart --production-branch=main`
+4. `.env`
+   ```
+   DEPLOY_TARGET=cloudflare
+   CLOUDFLARE_API_TOKEN=...      # 출력·커밋 금지
+   CLOUDFLARE_ACCOUNT_ID=...
+   CF_PAGES_PROJECT=see-chart
+   CF_PAGES_BRANCH=main          # 프로젝트의 production 브랜치와 같게
+   ```
+   바꾼 뒤 `docker compose up -d` 로 컨테이너를 다시 띄운다(환경변수 반영).
+5. 확인: `kospi_daily`(또는 `kospi_backfill`)의 `publish` 로그에 `https://<해시>.see-chart.pages.dev` 가 찍히고,
+   본 주소는 `https://see-chart.pages.dev`
+6. **개인 도메인**(선택): 프로젝트 › Custom domains › Set up a custom domain
+   - 서브도메인(`chart.example.com`)은 도메인 DNS에 CNAME `see-chart.pages.dev` 만 추가하면 된다
+   - 루트 도메인(`example.com`)은 도메인의 네임서버를 Cloudflare로 옮겨야 한다
+   - HTTPS 인증서는 자동
+
+참고
+- 하루 1회 배포라 무료 한도(월 배포 횟수, 사이트당 파일 수)에 여유가 있다. 종목 JSON이 약 900개다.
+- 토큰은 환경변수로만 넘기고 명령줄 인자·로그에 남기지 않는다.
+- 대체 수단: `DEPLOY_TARGET=github` 이면 예전처럼 공개 저장소(`PAGES_REPO`)의 `gh-pages` 로 force-push,
+  `none` 이면 배포하지 않는다.
 
 ## 수집처
 

@@ -28,4 +28,6 @@
 - 코드 변경은 브랜치를 만들어 PR로. main 에 직접 push 하지 않는다.
 - 테스트: `pytest`(단위), DB 통합은 `KCHART_IT=1 MARIADB_PORT=3307 MARIADB_PASSWORD=... pytest`.
 - 화면·해설 문구에 매수·매도·목표가·전망 같은 표현을 쓰지 않는다.
+- 배포는 Cloudflare Pages(`DEPLOY_TARGET=cloudflare`, `wrangler pages deploy`). `CLOUDFLARE_API_TOKEN` 은 환경변수로만 넘기고
+  명령줄 인자·로그에 남기지 않는다. 맥과 VM에서 동시에 배포하지 않는다.
 - 시세 출처 표기는 "금융위원회, 공공데이터포털"(`KCHART_DATA_SOURCE_*`).
