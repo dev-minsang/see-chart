@@ -1,8 +1,9 @@
 """LLM 해설: chartlab.commentary 를 DB에 연결한다.
 
 결과는 daily_commentary(trade_date, ticker) 에 upsert. 환경변수(.env):
+LLM_PROVIDER(auto|claude|gemini), ANTHROPIC_API_KEY, LLM_CLAUDE_MODEL, LLM_CLAUDE_EFFORT, LLM_CLAUDE_MAX_CALLS,
 GEMINI_API_KEY, GEMINI_MODEL, GEMINI_RPM, GEMINI_MAX_CALLS
-GEMINI_API_KEY 가 없으면 LLM을 부르지 않고 템플릿 문장만 쓴다(source='template').
+auto 는 Claude 먼저, 한도·크레딧 초과면 Gemini. 키가 하나도 없으면 템플릿 문장만 쓴다(source='template').
 
 규칙(정의서 v0.1)
 - 대상: 전 거래일 대비 국면이 바뀐 종목 + 그날 완성된 패턴.
@@ -14,9 +15,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import os
 
-from chartlab.commentary import GeminiClient, build_input, generate_commentary, input_hash
+from chartlab.commentary import build_input, generate_commentary, input_hash, make_client
 
 from ..db import upsert
 
@@ -140,10 +140,10 @@ def generate_day(conn, trade_date: dt.date, client=None) -> int:
     tickers = sorted({t["ticker"] for t in select_targets(conn, trade_date)})
     inputs = _fetch_inputs(conn, trade_date, tickers)
     done = _done_hashes(conn, trade_date)
-    if client is None and os.getenv("GEMINI_API_KEY"):
-        client = GeminiClient()
     if client is None:
-        log.warning("GEMINI_API_KEY 없음: 템플릿 문장만 생성")
+        client = make_client()
+    if client is None:
+        log.warning("LLM API 키 없음(ANTHROPIC_API_KEY, GEMINI_API_KEY): 템플릿 문장만 생성")
     rows, stats = [], {}
     for inp in inputs:
         if input_hash(inp) in done:

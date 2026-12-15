@@ -93,3 +93,56 @@ def test_select_and_skip(inp):
     pats = [{"ticker": "C", "status": "CONFIRMED"}, {"ticker": "D", "status": "FORMING"}]
     assert select_targets(regimes, pats) == {"B", "C"}
     assert run_batch([inp], None, {input_hash(inp)}) == []
+
+
+def test_make_client_selection(monkeypatch):
+    from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, make_client
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    assert make_client() is None
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    assert isinstance(make_client(), ClaudeClient)
+    monkeypatch.setenv("GEMINI_API_KEY", "y")
+    c = make_client()
+    assert isinstance(c, FallbackClient) and isinstance(c.clients[1], GeminiClient)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    assert isinstance(make_client(), GeminiClient)
+
+
+def test_fallback_on_quota(inp):
+    from chartlab.commentary import FallbackClient, QuotaExceeded
+
+    class Dead:
+        model = "dead"
+
+        def generate(self, s, u):
+            raise QuotaExceeded("credit")
+
+    good = {"title": "삼성전자 상승 전환", "body": "횡보에서 상승 전환으로 바뀌었습니다. 종가는 71,200원입니다."}
+    r = generate_commentary(inp, FallbackClient([Dead(), FakeClient([good])]))
+    assert r.source == "llm"
+
+
+def test_claude_request_shape(monkeypatch):
+    """SDK 호출 인자 확인(네트워크 없음)."""
+    from types import SimpleNamespace
+    from chartlab.commentary import ClaudeClient
+    seen = {}
+
+    def create(**kw):
+        seen.update(kw)
+        return SimpleNamespace(stop_reason="end_turn",
+                               content=[SimpleNamespace(type="text", text='{"title":"t","body":"b"}')])
+
+    fake = SimpleNamespace(messages=SimpleNamespace(create=create),
+                           beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    c = ClaudeClient(model="claude-opus-5-5")
+    c._client = fake
+    assert c.generate("sys", "user") == {"title": "t", "body": "b"}
+    assert seen["fallbacks"] == "default" and seen["output_config"]["effort"] == "low"
+    assert "temperature" not in seen
+    seen.clear()
+    c = ClaudeClient(model="claude-haiku-5-5")
+    c._client = fake
+    c.generate("sys", "user")
+    assert "fallbacks" not in seen

@@ -2,7 +2,7 @@
 
 1. 대상 선정: 그날 국면이 바뀌었거나 패턴이 완성된 종목만 (select_targets).
 2. 입력: 계산된 값만 담은 JSON 하나 (build_input). 차트 이미지·뉴스 없음.
-3. 생성: Gemini 무료 구간, JSON 출력 강제 (GeminiClient).
+3. 생성: Claude Haiku 5.5(콘솔 크레딧) 또는 Gemini 3.8 Flash 무료 구간, JSON 출력 강제 (make_client).
 4. 검증: 본문·제목의 모든 숫자가 입력 JSON 값과 맞는지, 금지어·길이 (verify).
    실패하면 오류를 알려주고 재생성, 그래도 실패하면 템플릿 문장 (template_text).
 """
@@ -269,10 +269,10 @@ class GeminiClient:
 
     무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있다. 여기 넣는 값은 공개 시세 지표뿐이라 문제 없다.
     """
-    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
     api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
-    rpm: int = int(os.getenv("GEMINI_RPM", "10"))           # 보수적으로. AI Studio 값에 맞춰 조정
-    max_calls: int = int(os.getenv("GEMINI_MAX_CALLS", "500"))  # 하루 배치 상한(RPD보다 작게)
+    rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "10")))  # AI Studio 값보다 낮게
+    max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "500")))  # 하루 상한(RPD보다 작게)
     temperature: float = 0.3
     _client: object = None
     _last: float = 0.0
@@ -313,6 +313,94 @@ class GeminiClient:
             except json.JSONDecodeError:
                 return {}
         raise RuntimeError("Gemini 호출 재시도 초과")
+
+
+@dataclass
+class ClaudeClient:
+    """Anthropic SDK. Claude Console(platform.claude.com) API 키가 필요하다.
+
+    Claude Max 구독에 딸린 월 $100 API 크레딧은 Console 조직에 연결해야 들어오고, 매 결제 주기 끝에 소멸(이월 없음).
+    기본 claude-opus-5-5 (입력 $4 / 출력 $20 per 1M), effort low. 하루 40회 기준 월 $15~20 정도.
+    더 아끼려면 LLM_CLAUDE_MODEL=claude-sonnet-5-5 ($2/$10) 또는 claude-haiku-5-5 ($0.10/$0.50).
+    JSON 스키마 출력(structured outputs). temperature 는 최신 API에서 받지 않으므로 보내지 않는다.
+    Opus·Sonnet 5.5 는 안전 분류기 거절 시 서버 측 대체 모델로 다시 돌리는 fallbacks 를 켠다(Haiku 는 미지원).
+    """
+    model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-opus-5-5"))
+    max_calls: int = field(default_factory=lambda: int(os.getenv("LLM_CLAUDE_MAX_CALLS", "500")))
+    effort: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_EFFORT", "low"))
+    _client: object = None
+    calls: int = 0
+
+    def _c(self):
+        if self._client is None:
+            import anthropic
+            self._client = anthropic.Anthropic(max_retries=3)  # ANTHROPIC_API_KEY. SDK가 429·5xx 재시도
+        return self._client
+
+    def generate(self, system: str, user: str) -> dict:
+        import anthropic
+        if self.calls >= self.max_calls:
+            raise QuotaExceeded("배치 호출 상한 도달")
+        self.calls += 1
+        schema = dict(OUTPUT_SCHEMA, additionalProperties=False)
+        kw = dict(model=self.model, max_tokens=4000, system=system,
+                  messages=[{"role": "user", "content": user}],
+                  output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": schema}})
+        try:
+            if "haiku" in self.model:
+                resp = self._c().messages.create(**kw)
+            else:
+                resp = self._c().beta.messages.create(
+                    betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
+        except anthropic.RateLimitError as e:
+            raise QuotaExceeded(f"Claude 한도: {e}") from e
+        except anthropic.BadRequestError as e:
+            if "credit" in str(e).lower():  # 크레딧 소진
+                raise QuotaExceeded(f"Claude 크레딧: {e}") from e
+            raise
+        if resp.stop_reason in ("refusal", "max_tokens"):
+            return {}
+        text = next((b.text for b in resp.content if b.type == "text"), "")
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return {}
+
+
+@dataclass
+class FallbackClient:
+    """앞 클라이언트가 한도·크레딧 초과(QuotaExceeded)면 그날 남은 호출은 다음 클라이언트로."""
+    clients: list
+
+    @property
+    def model(self) -> str:
+        return self.clients[0].model
+
+    def generate(self, system: str, user: str) -> dict:
+        while True:
+            try:
+                return self.clients[0].generate(system, user)
+            except QuotaExceeded:
+                if len(self.clients) == 1:
+                    raise
+                self.clients.pop(0)
+
+
+def make_client() -> LLMClient | None:
+    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|auto(기본).
+
+    auto: ANTHROPIC_API_KEY 가 있으면 Claude 먼저, GEMINI_API_KEY 가 있으면 그다음(또는 단독). 둘 다 없으면 None(템플릿만).
+    """
+    prov = os.getenv("LLM_PROVIDER", "auto").lower()
+    has_c, has_g = bool(os.getenv("ANTHROPIC_API_KEY")), bool(os.getenv("GEMINI_API_KEY"))
+    if prov == "claude":
+        return ClaudeClient() if has_c else None
+    if prov == "gemini":
+        return GeminiClient() if has_g else None
+    chain = ([ClaudeClient()] if has_c else []) + ([GeminiClient()] if has_g else [])
+    if not chain:
+        return None
+    return chain[0] if len(chain) == 1 else FallbackClient(chain)
 
 
 # ------------------------------------------------------------------ 템플릿 대체문

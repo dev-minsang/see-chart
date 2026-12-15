@@ -3,7 +3,7 @@ name = "kchart"
 version = "0.1.0"
 description = "코스피 일봉 국면 진단 배치"
 requires-python = ">=3.11"
-dependencies = ["pandas", "numpy", "pymysql", "requests", "sqlalchemy", "pendulum", "google-genai"]
+dependencies = ["pandas", "numpy", "pymysql", "requests", "sqlalchemy", "pendulum", "google-genai", "anthropic>=2"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

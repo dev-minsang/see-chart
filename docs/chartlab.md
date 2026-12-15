@@ -68,14 +68,16 @@ c = generate_commentary(inp, GeminiClient())        # GEMINI_API_KEY, GEMINI_MOD
   하루 한도 초과·네트워크 오류도 템플릿으로 대체하고 `source` 컬럼에 남깁니다.
 - **재실행 안전**: 입력 JSON 해시가 같은 해설은 다시 부르지 않습니다 (`kchart.commentary._done_hashes`).
 
-### Gemini 무료 구간 (2026-12 기준 확인 내용)
+### LLM 선택 (2026-12 기준)
 
-- 기본 모델은 `gemini-3.5-flash-lite` (환경변수 `GEMINI_MODEL`로 변경). 무료 구간 텍스트 모델로 3.8 Flash, 3.5 Flash-Lite 등이 있습니다.
-- 모델별 RPM·RPD는 Google이 문서에 고정 숫자로 싣지 않고 AI Studio의 프로젝트별 화면(https://aistudio.google.com/rate-limit)에서 보여줍니다.
-  `GEMINI_RPM`(기본 10), `GEMINI_MAX_CALLS`(기본 500)를 그 값보다 낮게 맞추세요. 하루 한도는 태평양 시간 자정에 초기화됩니다.
-- 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다. 넣는 값이 공개 시세 지표뿐이라 이 서비스엔 문제 없습니다.
+`LLM_PROVIDER=auto`(기본): `ANTHROPIC_API_KEY`가 있으면 Claude 먼저, 한도·크레딧 초과(`QuotaExceeded`)면 그날 남은 호출은 Gemini, 키가 없으면 템플릿.
+
+- **Claude (기본 `claude-opus-5-5`, effort low)**: Claude Max 구독에 딸린 월 $100 API 크레딧을 씁니다. claude.ai 설정 > 결제에서 Console 조직을 연결해야 들어오고, 결제 주기 끝에 소멸합니다(이월 없음). 하루 40회 기준 월 $15~20 예상. 해설 전용 워크스페이스에 지출 한도를 걸어 두세요. Opus·Sonnet은 안전 분류기 거절 시 서버 측 대체(`fallbacks="default"`)를 켭니다.
+  더 아끼려면 `LLM_CLAUDE_MODEL=claude-sonnet-5-5`(월 $5~8) 또는 `claude-haiku-5-5`(월 $0.3).
+- **Gemini (기본 `gemini-3.8-flash`)**: 무료 구간이 있는 모델 중 종합 지능 지수가 가장 높음(low 52). 모델별 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 확인. Google AI Plus 구독은 API 크레딧 대상이 아닙니다. 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다(넣는 값은 공개 시세 지표뿐).
+- 환경변수 이름은 Claude Code 자체 변수(`CLAUDE_EFFORT` 등)와 겹치지 않게 `LLM_CLAUDE_*`를 씁니다.
 
 ## 남은 일
 
 - 실제 코스피 데이터로 패턴 빈도와 눈 검증 (랜덤워크 10년치에서도 종목당 쌍바닥 완성 약 6개, 삼각수렴 완성 약 7.5개가 나옵니다. 의미 있는지는 검증 단계 '패턴 결과'로 봐야 합니다).
-- 실제 Gemini 호출 시험 (API 키 필요). 금지어 목록은 실제 출력 보며 늘리기.
+- 실제 LLM 호출 시험 (API 키 필요): 50종목 샘플로 검증 통과율 비교. 금지어 목록은 실제 출력 보며 늘리기.
