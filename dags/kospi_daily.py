@@ -1,4 +1,4 @@
-"""코스피 일일 배치: 수집 → 적재(upsert) → 지표 → 판정 → 패턴 → 해설 → JSON 생성 → 배포.
+"""코스피 일일 배치: 수집(KCHART_PRICE_SOURCE: naver 기본 | pykrx) → 적재(upsert) → 지표 → 판정 → 패턴 → 해설 → JSON 생성 → 배포.
 
 평일 18:00 KST 실행(장 마감 15:30 후 KRX 확정 데이터 반영 시간 여유).
 휴장일은 첫 태스크에서 단락(short-circuit)되어 나머지가 skipped 처리된다.
@@ -38,12 +38,12 @@ def kospi_daily():
 
     @task.short_circuit
     def is_trading_day(logical_date=None) -> bool:
-        from kchart.collect import krx
-        return krx.is_trading_day(_td(logical_date))
+        from kchart.collect import source
+        return source.is_trading_day(_td(logical_date))
 
     @task
     def refresh_master(logical_date=None) -> int:
-        from kchart.collect.universe import refresh_master as run
+        from kchart.collect.source import refresh_master as run
         d = _td(logical_date)
         with audited(DAG_ID, "refresh_master", d) as (conn, res):
             res["rows"] = run(conn, d)
@@ -52,21 +52,21 @@ def kospi_daily():
     @task
     def load_ohlcv(logical_date=None) -> list[str]:
         """하루치 upsert. 수정주가 이벤트가 감지된 종목 목록을 다음 태스크로 넘긴다."""
-        from kchart.collect.ohlcv import load_day
+        from kchart.collect.source import load_day
         d = _td(logical_date)
         with audited(DAG_ID, "load_ohlcv", d) as (conn, res):
             out = load_day(conn, d)
             if not out["trading_day"]:
                 raise RuntimeError(f"{d}: 영업일인데 일봉이 비어 있음(KRX 반영 지연?). 재시도")
             res["rows"] = out["rows"]
-            res["note"] = f"adjusted={len(out['adjusted'])}"
+            res["note"] = f"adjusted={len(out['adjusted'])} missing={len(out.get('missing', []))}"
         return out["adjusted"]
 
     @task
     def reload_adjusted(tickers: list[str], logical_date=None) -> list[str]:
         """수정 이벤트 종목은 10년 이력을 수정주가로 다시 받아 덮어쓴다."""
         from kchart.calendar import years_ago
-        from kchart.collect.ohlcv import load_histories
+        from kchart.collect.source import load_histories
         from kchart.config import settings
         d = _td(logical_date)
         if not tickers:

@@ -56,12 +56,15 @@ def kospi_backfill():
 
     @task
     def plan(params=None) -> list[list[str]]:
-        from kchart.collect import krx
-        from kchart.collect.universe import refresh_master
+        from kchart.collect import source
         start, end = _range(params)
         # end가 휴장일이어도 종목 목록은 받을 수 있게 직전 영업일 기준으로
         with audited(DAG_ID, "plan", end) as (conn, res):
-            refresh_master(conn, krx.nearest_trading_day(end))
+            if source.name() == "pykrx":
+                from kchart.collect import krx
+                source.refresh_master(conn, krx.nearest_trading_day(end))
+            else:  # FDR 상장 목록은 end 이전 가장 가까운 날을 스스로 찾는다
+                source.refresh_master(conn, end)
             conn.commit()
             if params["tickers"]:
                 tickers = list(params["tickers"])
@@ -77,7 +80,7 @@ def kospi_backfill():
 
     @task(max_active_tis_per_dagrun=1, retries=3)
     def load_batch(tickers: list[str], params=None) -> int:
-        from kchart.collect.ohlcv import load_histories
+        from kchart.collect.source import load_histories
         start, end = _range(params)
         with audited(DAG_ID, "load_batch", end) as (conn, res):
             res["rows"] = load_histories(conn, tickers, start, end)
