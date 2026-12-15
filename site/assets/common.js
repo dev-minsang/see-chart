@@ -101,9 +101,9 @@ export function mountChrome(active) {
 
 // 데이터 출처 표기: data_source = {name, url?, note?} (배치가 JSON에 넣는다)
 export function sourceText(src) {
-  if (!src?.name) return '시세 출처: 표기 준비 중';
+  if (!src?.name) return '출처: 표기 준비 중';
   const name = src.url ? `<a href="${esc(src.url)}" rel="noopener" target="_blank">${esc(src.name)}</a>` : esc(src.name);
-  return `시세 출처: ${name}${src.note ? ` · ${esc(src.note)}` : ''}`;
+  return `출처: ${name}${src.note ? ` · ${esc(src.note)}` : ''}`;
 }
 
 export function setMeta(d) {
