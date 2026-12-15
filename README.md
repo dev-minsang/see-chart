@@ -15,7 +15,7 @@ src/
   kospi_regime/       1단 국면·2단 이벤트 판정 (국면 스레드)
   chartlab/           3단 패턴·LLM 해설 (패턴·해설 스레드)
 sql/001_schema.sql    MariaDB DDL (최초 기동 시 자동 적용)
-site/                 정적 화면(docs/site.md). site/data 는 샘플, 배치가 생성 data/ 로 바꿔 공개 Pages 저장소로 배포
+site/                 정적 화면(docs/site.md). site/data 는 샘플, 배치가 생성 data/ 로 바꿔 Cloudflare Pages로 배포
 tools/make_sample_data.py  화면 개발용 샘플 JSON 생성기
 docs/                 정의서·JSON 스키마 등 문서
 docker/               docker-compose (Airflow 3.4 LocalExecutor + MariaDB 11.8 + Postgres 메타DB)

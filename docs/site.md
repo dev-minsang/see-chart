@@ -1,6 +1,6 @@
 # 정적 화면 (site/)
 
-코스피 보통주 일봉의 현재 국면 진단을 보여주는 정적 사이트입니다. API 서버 없이 배치가 만든 JSON(`site/data/`)을 읽고, GitHub Pages 같은 무료 정적 호스팅에 그대로 올립니다. 빌드 도구와 외부 라이브러리는 쓰지 않습니다(바닐라 JS 모듈 + canvas 차트).
+코스피 보통주 일봉의 현재 국면 진단을 보여주는 정적 사이트입니다. API 서버 없이 배치가 만든 JSON(`site/data/`)을 읽고, Cloudflare Pages(무료)에 그대로 올립니다. 빌드 도구와 외부 라이브러리는 쓰지 않습니다(바닐라 JS 모듈 + canvas 차트).
 
 ## 구성
 
@@ -28,7 +28,10 @@ cd site && python -m http.server 8000   # http://localhost:8000
 
 ## 배포
 
-이 저장소는 비공개라 여기서 Pages를 쓰지 않습니다. 배치의 `kchart.deploy.publish`가 `site/`(저장소의 `site/data` 샘플은 제외)와 배치가 만든 `data/`를 공개 저장소(`PAGES_REPO`)의 Pages 브랜치로 매일 force-push 합니다. 화면용 JSON은 `kchart.export.json_export`가 [json-schema.md](json-schema.md) 모양으로 만듭니다.
+배치의 `kchart.deploy.publish`가 매일 `site/`(저장소의 `site/data` 샘플과 `.gitkeep` 제외)에 배치가 만든 `data/`를 합쳐 Cloudflare Pages Direct Upload(`wrangler pages deploy`, 프로젝트 기본 이름 `see-chart`)로 올립니다. 화면 코드는 상대 경로만 쓰므로 호스트가 바뀌어도 그대로 동작합니다.
+
+- `site/_headers`: 캐시 정책. `data/`는 매일 바뀌므로 5분, 화면 파일은 1시간, `favicon.svg`는 1일.
+- `site/404.html`: 없는 주소로 들어오면 보여 줄 안내 화면. 화면용 JSON은 `kchart.export.json_export`가 [json-schema.md](json-schema.md) 모양으로 만듭니다.
 
 ## 표시 원칙
 
