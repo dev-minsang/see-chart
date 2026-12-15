@@ -67,7 +67,24 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
 
 `fsc` 는 D일 데이터가 다음 영업일 13시 이후 올라와서 일일 DAG가 14:00에 돌고, 마지막 적재일 이후 빈 거래일을 따라잡는다.
 원천이 비수정 가격이라 `daily_price_raw`에 쌓고, 기준가(종가-대비)와 전일 종가의 비율로 분할·증자 등을 찾아
-`daily_price`(수정주가)를 DB 안에서 직접 계산한다. 과거 데이터 시작일은 키 발급 후 확인이 필요하다.
+`daily_price`(수정주가)를 DB 안에서 직접 계산한다.
+
+### fsc 키 설정과 첫 확인
+
+1. 공공데이터포털 마이페이지에서 「금융위원회_주식시세정보」 **일반 인증키(Decoding)** 를 복사한다.
+2. VM의 `.env` 에 `KCHART_PRICE_SOURCE=fsc`, `DATA_GO_KR_SERVICE_KEY=<키>` 를 넣는다(저장소에 커밋 금지).
+   승인 직후에는 키가 동작하기까지 시간이 걸릴 수 있다.
+3. 컨테이너를 다시 올린 뒤 확인 스크립트를 실행한다.
+   ```bash
+   cd docker && docker compose up -d
+   docker compose run --rm --no-deps airflow-scheduler python /opt/kchart/scripts/check_fsc.py
+   ```
+   최근 영업일 건수, 응답 필드(특히 수정주가 계산에 쓰는 `vs`), 2016년 데이터 유무를 출력한다.
+   2016년이 없으면 데이터가 처음 있는 연도를 찾아 백필 `years` 를 그에 맞춘다.
+   엔드포인트가 다르면 `FSC_PRICE_URL` 로 바꾼다.
+4. 통과하면 `kospi_backfill` 을 실행한다(10년 약 2,500회 호출, 일일 호출 한도 안).
+
+화면 출처 표기는 "출처: 금융위원회, 공공데이터포털"(`data_source.name`). 이용허락 유형(공공누리)은 공개 전에 다시 확인한다.
 
 ## 백업
 

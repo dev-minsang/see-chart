@@ -158,7 +158,7 @@ def data_source() -> dict:
     """시세 출처 표기(화면 바닥글·차트 아래). 문구는 라이선스 검토 결론에 맞춰 환경변수로 바꾼다."""
     import os
     defaults = {
-        "fsc": ("KRX 통계정보 이용 (공공데이터포털 금융위원회_주식시세정보)",
+        "fsc": ("금융위원회, 공공데이터포털",
                 "https://www.data.go.kr/data/15094808/openapi.do"),
         "naver": ("네이버 금융 (개발용)", None),
         "pykrx": ("한국거래소(KRX) (개발용)", None),
