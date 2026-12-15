@@ -23,6 +23,7 @@ RULE_VER = "v0.1"
 SCHEMA_VER = 1
 ASOF = date(2026, 12, 15)
 KST = timezone(timedelta(hours=9))
+DATA_SOURCE = {"name": "가상 시세(샘플)", "url": None, "note": "실제 시세 아님"}
 
 REGIMES = ["UP_STRONG", "UP_TURN", "RANGE", "DOWN_TURN", "DOWN_STRONG"]
 TAGS = ["SURGE", "PLUNGE", "VOL_SPIKE", "HIGH_52W", "LOW_52W", "BOX_BREAK", "PULLBACK", "REBOUND"]
@@ -421,7 +422,7 @@ def main():
         hist = [b for b in regime_bands(df) if b["end"] is None or b["end"] >= ds(view.d.iat[0])]
         stock = {
             "schema_ver": SCHEMA_VER, "rule_ver": RULE_VER, "asof": ds(r.d), "sample": True,
-            "ticker": ticker, "name": name, "market": "KOSPI",
+            "ticker": ticker, "name": name, "market": "KOSPI", "data_source": DATA_SOURCE,
             "last": {"close": int(r.c), "chg_pct": r2(r.chg, 2), "volume": int(r.v)},
             "regime": {"code": r.regime, "prev": p.regime, "since": ds(r.regime_since),
                        "candidate": r.candidate if isinstance(r.candidate, str) else None, "changed_today": bool(regime_changed)},
@@ -470,7 +471,7 @@ def main():
     changes.sort(key=lambda x: (x["regime"] == x["prev_regime"], -abs(x["chg_pct"] or 0)))
     summary = {
         "schema_ver": SCHEMA_VER, "rule_ver": RULE_VER, "asof": ds(pd.Timestamp(ASOF)),
-        "generated_at": generated_at, "sample": True, "universe": total,
+        "generated_at": generated_at, "sample": True, "data_source": DATA_SOURCE, "universe": total,
         "regime_changed": sum(1 for u in universe if u["regime"] != u["prev_regime"]),
         "regime_counts": regime_counts, "tag_counts": tag_counts,
         "pattern_counts": {k: {s: sum(1 for x in v if x["status"] == s and (s == "FORMING" or x["today"]))
@@ -479,7 +480,7 @@ def main():
     }
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     (out / "patterns.json").write_text(json.dumps(
-        {"schema_ver": SCHEMA_VER, "rule_ver": RULE_VER, "asof": summary["asof"], "sample": True,
+        {"schema_ver": SCHEMA_VER, "rule_ver": RULE_VER, "asof": summary["asof"], "sample": True, "data_source": DATA_SOURCE,
          "patterns": pattern_items}, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     (out / "stocks" / "index.json").write_text(json.dumps(
         {"schema_ver": SCHEMA_VER, "asof": summary["asof"],

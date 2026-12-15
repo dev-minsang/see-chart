@@ -3,6 +3,11 @@
  "rule_ver": "v0.1",
  "asof": "2026-12-15",
  "sample": true,
+ "data_source": {
+  "name": "가상 시세(샘플)",
+  "url": null,
+  "note": "실제 시세 아님"
+ },
  "patterns": {
   "DOUBLE_BOTTOM": [
    {

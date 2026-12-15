@@ -39,7 +39,6 @@ app.innerHTML = `
   <div class="card"><div class="k">2단</div><h3>이벤트 태그</h3><p class="muted" style="margin:0">오늘 눈에 띄는 일. 여러 개가 붙을 수 있습니다.</p></div>
   <div class="card"><div class="k">3단</div><h3>차트 패턴</h3><p class="muted" style="margin:0">형성 중, 완성, 무효 세 상태로 추적합니다.</p></div>
 </div>
-<div class="grid-main">
 <div>
 <section class="card" id="regimes">
   <h2>1단 · 추세 국면 5가지</h2>
@@ -65,8 +64,6 @@ app.innerHTML = `
   </ul>
 </section>
 <p class="muted small">ATR은 최근 14일 평균 변동폭으로, 종목마다 다른 변동성을 같은 잣대로 비교하기 위해 씁니다.</p>
-</div>
-<aside class="side"><div class="ad ad-300x250" data-ad-slot="guide-side">광고 영역<br>300 × 250</div></aside>
 </div>`;
 
 getJSON('summary.json').then((s) => { setMeta(s); document.getElementById('ver').textContent = `규칙 버전 ${s.rule_ver}`; }).catch(() => {});

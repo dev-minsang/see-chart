@@ -11,6 +11,7 @@
 
 공통 규칙
 - 모든 파일에 `schema_ver`(정수), `rule_ver`(판정 규칙 버전), `asof`(YYYY-MM-DD)를 둡니다. `sample: true`면 화면에 "샘플 데이터" 배지가 뜹니다.
+- `summary.json`, `patterns.json`, `stocks/{ticker}.json`에 `data_source`({"name": "...", "url": "...|null", "note": "...|null"})를 둡니다. 화면 바닥글과 종목 차트 아래 출처 표기에 그대로 씁니다.
 - 코드값은 영문 대문자(`UP_STRONG` 등)로 두고 한글 라벨은 화면(`assets/common.js`)이 붙입니다.
 - `NaN`은 쓰지 않습니다. 값이 없으면 `null`.
 - 가격은 원 단위 정수, 비율은 % 값(소수 1~2자리).

@@ -92,13 +92,23 @@ export function mountChrome(active) {
   foot.className = 'disclaimer';
   foot.innerHTML = `<div class="wrap">
     <p>본 서비스는 과거 일봉 데이터를 공개된 규칙에 따라 분류한 결과이며 투자 권유나 종목 추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 작성하며, 투자 판단과 책임은 이용자에게 있습니다.</p>
+    <p id="foot-src" class="small"></p>
     <p id="foot-meta" class="small"></p>
     <p class="small"><a href="guide.html">분류 기준 보기</a></p></div>`;
   document.body.append(foot);
   setupSearch();
 }
 
+// 데이터 출처 표기: data_source = {name, url?, note?} (배치가 JSON에 넣는다)
+export function sourceText(src) {
+  if (!src?.name) return '시세 출처: 표기 준비 중';
+  const name = src.url ? `<a href="${esc(src.url)}" rel="noopener" target="_blank">${esc(src.name)}</a>` : esc(src.name);
+  return `시세 출처: ${name}${src.note ? ` · ${esc(src.note)}` : ''}`;
+}
+
 export function setMeta(d) {
+  const src = document.getElementById('foot-src');
+  if (src && d) src.innerHTML = `${sourceText(d.data_source)}. 분류·지표·해설은 차트결이 원 시세로 계산한 값입니다.`;
   const el = document.getElementById('foot-meta');
   if (el && d) el.textContent = `기준일 ${dot(d.asof)} 장 마감 · 규칙 ${d.rule_ver}${d.generated_at ? ` · 생성 ${d.generated_at.slice(0, 16).replace('T', ' ')}` : ''}${d.sample ? ' · 샘플 데이터' : ''}`;
 }

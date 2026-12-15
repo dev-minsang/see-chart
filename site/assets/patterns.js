@@ -49,7 +49,6 @@ function render(data) {
     <aside class="side">
       <section class="card"><h2 id="rule-h"></h2><ul class="rules" id="rules"></ul>
         <p class="small" style="margin:12px 0 0"><a href="guide.html#patterns">전체 분류 기준 보기</a></p></section>
-      <div class="ad ad-300x250" data-ad-slot="patterns-side">광고 영역<br>300 × 250</div>
     </aside>
   </div>
   <p class="muted small" style="margin-top:16px">패턴의 완성은 모양이 확정됐다는 뜻이며 이후 주가 방향을 보장하지 않습니다. 목표가는 표시하지 않습니다.</p>`;

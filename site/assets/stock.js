@@ -1,4 +1,4 @@
-import { getJSON, mountChrome, setMeta, fail, esc, dot, md, won, pct, rchip, tagHtml, REGIME, TAG, PATTERN, STATUS } from './common.js';
+import { getJSON, mountChrome, setMeta, fail, esc, sourceText, dot, md, won, pct, rchip, tagHtml, REGIME, TAG, PATTERN, STATUS } from './common.js';
 import { CandleChart } from './chart.js';
 
 mountChrome('stock');
@@ -63,6 +63,7 @@ function render(s) {
           <span class="muted">배경색과 아래 띠: 그날의 국면</span>
           ${Object.entries(REGIME).filter(([k]) => k !== 'NA').map(([k, v]) => `<span><i class="box" style="background:${v.color}"></i>${v.ko}</span>`).join('')}
         </div>
+        <p class="src-line">${sourceText(s.data_source)} · 수정주가 일봉</p>
       </section>
 
       ${s.commentary ? `
@@ -88,7 +89,6 @@ function render(s) {
         <h2 id="hist-h">국면 이력</h2>
         <ul class="hist">${(s.regime_history || []).map((h) => `<li>${rchip(h.regime)}<span class="muted num">${md(h.start)} ~ ${h.end ? md(h.end) : '현재'}</span></li>`).join('')}</ul>
       </section>
-      <div class="ad ad-300x250" data-ad-slot="stock-side">광고 영역<br>300 × 250</div>
     </aside>
   </div>`;
 

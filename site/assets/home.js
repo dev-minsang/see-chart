@@ -60,7 +60,6 @@ function render(sum, all) {
         <p>${esc(sum.featured.body)}</p>
         <p style="margin-top:12px"><a href="stock.html?t=${sum.featured.ticker}">차트와 근거 지표 보기 →</a></p>
       </section>` : ''}
-      <div class="ad ad-300x250" data-ad-slot="home-side">광고 영역<br>300 × 250</div>
     </aside>
   </div>`;
 
