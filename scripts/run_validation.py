@@ -42,6 +42,34 @@ def synthetic(n: int) -> tuple[dict, pd.DataFrame]:
     return prices, pd.DataFrame(rows, columns=["ticker", "name", "marcap"])
 
 
+def from_db() -> tuple[dict, pd.DataFrame, str]:
+    from kchart.db import connect
+
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT MAX(trade_date) d FROM daily_price")
+            last = cur.fetchone()["d"]
+            cur.execute("SELECT ticker, name, marcap FROM stock_master"
+                        " WHERE sec_type='COMMON' AND exclude_reason IS NULL AND is_active=1")
+            uni = pd.DataFrame(cur.fetchall(), columns=["ticker", "name", "marcap"])
+            cur.execute("SELECT ticker FROM daily_price WHERE trade_date=%s AND is_halted=1", (last,))
+            halted = {r["ticker"] for r in cur.fetchall()}
+            cur.execute("SELECT ticker, trade_date, open, high, low, close, volume, value, is_halted FROM daily_price"
+                        " ORDER BY ticker, trade_date")
+            px = pd.DataFrame(cur.fetchall())
+    finally:
+        conn.close()
+    uni = uni[~uni["ticker"].isin(halted)]
+    uni["marcap"] = pd.to_numeric(uni["marcap"]).fillna(0)
+    px["trade_date"] = pd.to_datetime(px["trade_date"])
+    num = ["open", "high", "low", "close", "volume", "value"]
+    px[num] = px[num].astype(float)
+    px.loc[px["is_halted"] == 1, "volume"] = 0
+    prices = {t: g.set_index("trade_date")[num] for t, g in px.groupby("ticker") if t in set(uni["ticker"])}
+    return prices, uni, str(last)
+
+
 def html_table(df: pd.DataFrame, fmt: str = "{:.1%}") -> str:
     return df.to_html(float_format=lambda v: fmt.format(v), border=0, classes="t")
 
@@ -55,6 +83,8 @@ def main() -> None:
     ap.add_argument("--no-fetch", action="store_true")
     ap.add_argument("--no-sweep", action="store_true")
     ap.add_argument("--synthetic", type=int, default=0)
+    ap.add_argument("--from-db", action="store_true",
+                    help="daily_price(수정주가)와 stock_master 에서 읽는다 (MARIADB_* 환경변수). 수집처와 무관")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     out = Path(a.out)
@@ -63,6 +93,9 @@ def main() -> None:
     if a.synthetic:
         prices, uni = synthetic(a.synthetic)
         asof = "synthetic"
+    elif a.from_db:
+        prices, uni, asof = from_db()
+        logging.info("DB에서 %d종목 읽음 (마지막 거래일 %s)", len(prices), asof)
     else:
         uni, asof = collect.fetch_universe()
         uni = uni[~uni["halted"]]

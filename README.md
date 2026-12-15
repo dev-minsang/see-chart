@@ -127,5 +127,6 @@ KCHART_IT=1 MARIADB_PORT=3307 MARIADB_PASSWORD=kcpw pytest   # DB 통합 테스�
 
 ```bash
 python scripts/run_validation.py --cache data/prices --out out/validation   # report.html, eye_check_50.csv, sweep.csv
+python scripts/run_validation.py --from-db --out out/validation              # daily_price(수집처 무관)에서 읽기
 python scripts/run_validation.py --synthetic 60 --out out/synthetic          # 네트워크 없이 동작 확인
 ```
