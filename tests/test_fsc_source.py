@@ -76,3 +76,29 @@ def test_load_new_catchup(monkeypatch):
         cur.execute("SELECT close FROM daily_price WHERE ticker='111110' ORDER BY trade_date")
         assert [float(r["close"]) for r in cur.fetchall()] == [2000.0, 2100.0]
     c.close()
+
+
+@pytest.mark.skipif(os.environ.get("KCHART_IT") != "1", reason="KCHART_IT=1 일 때만")
+def test_backfill_dates_chunks(monkeypatch):
+    from kchart.collect import fsc
+    from kchart.db import connect
+    calls = []
+
+    def fake_range(start, end, session=None, market="KOSPI"):
+        calls.append((start, end))
+        d, out = start, []
+        while d <= end:
+            if d.weekday() < 5:
+                out.append(_item(d, "005930", 100, 0, "삼성전자"))
+            d += dt.timedelta(days=1)
+        return out
+    monkeypatch.setattr(fsc, "fetch_range", fake_range)
+    monkeypatch.setattr(fsc.time, "sleep", lambda s: None)
+    c = connect()
+    with c.cursor() as cur:
+        cur.execute("DELETE FROM daily_price_raw")
+    c.commit()
+    days = [dt.date(2026, 11, 2) + dt.timedelta(i) for i in range(30)]   # 30일 = 영업일 22일
+    assert fsc.backfill_dates(c, days) == 22
+    assert len(calls) == 3 and calls[0] == (dt.date(2026, 11, 2), dt.date(2026, 11, 15))
+    c.close()

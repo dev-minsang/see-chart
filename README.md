@@ -65,7 +65,7 @@ VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM6
    ```
 4. 키 확인: `docker compose run --rm --no-deps airflow-scheduler python /opt/kchart/scripts/check_fsc.py`
 5. http://localhost:8080 접속. 아이디 `admin`, 비밀번호는 `config/simple_auth_passwords.json`
-6. `kospi_backfill` 을 Trigger (기본값이면 2020-01-02부터, 영업일 약 1,700회 호출). 끝나면 `kospi_daily` 일시정지 해제
+6. `kospi_backfill` 을 Trigger (기본값이면 2020-01-02부터. 2주 단위 기간 조회라 약 180회 호출, 수 분). 끝나면 `kospi_daily` 일시정지 해제
 7. DB 직접 보기: `mariadb -h127.0.0.1 -P${MARIADB_HOST_PORT:-3306} -ukchart -p kchart` (DBeaver 등도 같은 주소)
 
 맥에서 알아둘 것
@@ -152,7 +152,7 @@ MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 �
    최근 영업일 건수, 응답 필드(특히 수정주가 계산에 쓰는 `vs`), 2016년 데이터 유무를 출력한다.
    2016년이 없으면 데이터가 처음 있는 연도를 찾아 백필 `years` 를 그에 맞춘다.
    엔드포인트가 다르면 `FSC_PRICE_URL` 로 바꾼다.
-4. 통과하면 `kospi_backfill` 을 실행한다(10년 약 2,500회 호출, 일일 호출 한도 안).
+4. 통과하면 `kospi_backfill` 을 실행한다(2020년부터, 2주 단위 기간 조회로 약 180회 호출).
 
 화면 출처 표기는 "출처: 금융위원회, 공공데이터포털"(`data_source.name`). 이용허락 유형(공공누리)은 공개 전에 다시 확인한다.
 
