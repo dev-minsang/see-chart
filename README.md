@@ -38,6 +38,73 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
 | daily_commentary | LLM 해설 (trade_date, ticker), 입력 JSON·검증 결과 | chartlab |
 | batch_run | 태스크별 건수·실패 감사 로그 | DAG 공통 |
 
+## 로컬 실행 (맥, Apple Silicon)
+
+VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM64 를 지원한다.
+
+1. Docker Desktop 설치 → Settings › Resources 에서 메모리 **6GB 이상**, 디스크 20GB 이상
+   (Airflow 4개 컨테이너 + Postgres + MariaDB. MariaDB 버퍼풀은 1GB로 잡혀 있음)
+2. 저장소 받기와 `.env` 만들기
+   ```bash
+   git clone https://github.com/dev-minsang/see-chart.git && cd see-chart
+   cp .env.example .env
+   ```
+   채울 값: `FERNET_KEY`, `AIRFLOW_JWT_SECRET`, `AIRFLOW_META_DB_PASSWORD`, `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD`
+   (비밀번호는 영숫자만), `KCHART_PRICE_SOURCE=fsc`, `DATA_GO_KR_SERVICE_KEY=<Decoding 키>`.
+   맥에 MariaDB 가 이미 3306을 쓰고 있으면 `MARIADB_HOST_PORT=3307`.
+   ```bash
+   # 값 만들기 예
+   python3 -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"   # FERNET_KEY
+   openssl rand -hex 16                                                                     # 비밀번호·JWT
+   ```
+   `AIRFLOW_UID` 는 맥에서는 기본값 50000 그대로 둔다.
+3. 기동 (첫 빌드 수 분)
+   ```bash
+   cd docker && docker compose up -d --build
+   docker compose ps          # 모두 healthy 인지
+   ```
+4. 키 확인: `docker compose run --rm --no-deps airflow-scheduler python /opt/kchart/scripts/check_fsc.py`
+5. http://localhost:8080 접속. 아이디 `admin`, 비밀번호는 `config/simple_auth_passwords.json`
+6. `kospi_backfill` 을 Trigger (기본값이면 2020-01-02부터. 2주 단위 기간 조회라 약 180회 호출, 수 분). 끝나면 `kospi_daily` 일시정지 해제
+7. DB 직접 보기: `mariadb -h127.0.0.1 -P${MARIADB_HOST_PORT:-3306} -ukchart -p kchart` (DBeaver 등도 같은 주소)
+
+맥에서 알아둘 것
+- 맥이 잠자기 중이면 14:00 일일 실행이 그 시각에 돌지 않는다. `kospi_daily` 는 다음 실행 때 빠진 거래일을 모두
+  따라잡으므로 데이터가 비지는 않는다. 매일 반영이 필요하면 VM으로 옮긴다(아래).
+- `mariadb_backup` 은 rclone 원격(`BACKUP_REMOTE`) 설정 전에는 실패하므로 로컬에서는 일시정지 상태로 둔다.
+- 정적 사이트 배포(`publish`)는 `PAGES_REPO`/`PAGES_TOKEN` 이 비어 있으면 건너뛰고, 생성물은
+  `docker compose cp airflow-scheduler:/opt/airflow/out/site/data ./site-data` 로 꺼내 볼 수 있다.
+- 정지 `docker compose down`, 데이터까지 지우기 `docker compose down -v` (복구 불가).
+
+## 로컬 → VM 이전
+
+로컬과 VM은 같은 `docker/docker-compose.yml`, 같은 `.env` 키를 쓴다(둘 다 ARM64라 이미지도 같다).
+옮길 것은 `.env` 와 MariaDB 데이터뿐이고, Airflow 메타DB(실행 이력)는 새로 시작한다.
+
+1. VM 준비: 아래 '서버' 1~2단계(부트스트랩)까지
+2. 맥에서 배치를 멈추고 덤프
+   ```bash
+   cd docker
+   docker compose stop airflow-scheduler airflow-dag-processor airflow-apiserver
+   docker compose exec -T mariadb sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
+       --single-transaction --routines --triggers --hex-blob "$MARIADB_DATABASE"' | gzip > ../kchart-migrate.sql.gz
+   ```
+3. 파일 옮기기: `scp ../kchart-migrate.sql.gz ../.env ubuntu@<VM_IP>:~/` (.env 는 git에 올리지 않는다)
+4. VM에서 기동 후 복원
+   ```bash
+   git clone https://github.com/dev-minsang/see-chart.git && cd see-chart && mv ~/.env .
+   cd docker && docker compose up -d --build
+   gzip -dc ~/kchart-migrate.sql.gz | docker compose exec -T mariadb \
+       sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+   ```
+   (빈 DB에 스키마가 먼저 만들어져 있어도 덤프가 테이블을 지우고 다시 만든다)
+5. Airflow UI에서 `kospi_daily`, `mariadb_backup` 일시정지 해제. `kospi_daily` 는 DB의 마지막 적재일 다음 날부터
+   자동으로 따라잡으므로 이전 사이 빈 날짜를 따로 메울 필요가 없다.
+6. 맥 쪽은 `docker compose down` 으로 끈다. **두 곳에서 동시에 돌리지 않는다**(배포 저장소에 서로 덮어씀).
+
+VM에서 달라지는 값은 보통 `.env` 의 `MARIADB_HOST_PORT`(3306), `BACKUP_REMOTE`·`RCLONE_CONFIG_BACKUP_*` 정도다.
+MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 맞춰 늘려도 된다.
+
 ## 서버 (Oracle Cloud 상시 무료 ARM)
 
 1. VM.Standard.A1.Flex(4 OCPU / 24GB, Ubuntu 24.04) 생성, 보안 목록은 22번만 개방
@@ -85,7 +152,7 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
    최근 영업일 건수, 응답 필드(특히 수정주가 계산에 쓰는 `vs`), 2016년 데이터 유무를 출력한다.
    2016년이 없으면 데이터가 처음 있는 연도를 찾아 백필 `years` 를 그에 맞춘다.
    엔드포인트가 다르면 `FSC_PRICE_URL` 로 바꾼다.
-4. 통과하면 `kospi_backfill` 을 실행한다(10년 약 2,500회 호출, 일일 호출 한도 안).
+4. 통과하면 `kospi_backfill` 을 실행한다(2020년부터, 2주 단위 기간 조회로 약 180회 호출).
 
 화면 출처 표기는 "출처: 금융위원회, 공공데이터포털"(`data_source.name`). 이용허락 유형(공공누리)은 공개 전에 다시 확인한다.
 

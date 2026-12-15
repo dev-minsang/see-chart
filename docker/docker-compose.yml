@@ -80,7 +80,7 @@ services:
       # 최초 기동(빈 볼륨)일 때만 실행된다. 이후 스키마 변경은 sql/ 마이그레이션으로.
       - ../sql:/docker-entrypoint-initdb.d:ro
     ports:
-      - "127.0.0.1:3306:3306"
+      - "127.0.0.1:${MARIADB_HOST_PORT:-3306}:3306"   # 맥에 MariaDB가 이미 있으면 .env 에서 3307 등으로
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s

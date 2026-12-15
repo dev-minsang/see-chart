@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 DEFAULT_URL = "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2"
 PAGE_ROWS = 1000
+RANGE_ROWS = 10000     # 1회 최대 건수(활용가이드)
 EVENT_TOL = 1e-4      # 기준가/전일종가 비율 허용 오차(원 단위 정수라 사실상 0)
 
 RAW_COLS = ["ticker", "trade_date", "isin", "name", "open", "high", "low", "close", "change_amt",
@@ -71,12 +72,24 @@ def _items(payload: dict) -> tuple[list[dict], int]:
 
 def fetch_day(d: dt.date, session: requests.Session | None = None, market: str = "KOSPI") -> list[dict]:
     """기준일 d의 시장 전 종목. 휴장일이거나 아직 갱신 전이면 빈 리스트."""
+    return _fetch({"basDt": d.strftime("%Y%m%d")}, session, market, PAGE_ROWS)
+
+
+def fetch_range(start: dt.date, end: dt.date, session: requests.Session | None = None,
+                market: str = "KOSPI") -> list[dict]:
+    """기간 조회(beginBasDt~endBasDt). 1회 최대 10,000건이라 코스피 약 10거래일씩 받는다(백필용)."""
+    return _fetch({"beginBasDt": start.strftime("%Y%m%d"),
+                   "endBasDt": (end + dt.timedelta(days=1)).strftime("%Y%m%d")},  # endBasDt 는 미만 조건
+                  session, market, RANGE_ROWS)
+
+
+def _fetch(cond: dict, session, market: str, rows: int) -> list[dict]:
     s = session or requests
     url = os.environ.get("FSC_PRICE_URL", DEFAULT_URL)
     out, page = [], 1
     while True:
-        params = {"serviceKey": _key(), "resultType": "json", "numOfRows": PAGE_ROWS, "pageNo": page,
-                  "basDt": d.strftime("%Y%m%d"), "mrktCls": market}
+        params = {"serviceKey": _key(), "resultType": "json", "numOfRows": rows, "pageNo": page,
+                  "mrktCls": market, **cond}
         for attempt in range(3):
             try:
                 r = s.get(url, params=params, timeout=60)
@@ -86,10 +99,10 @@ def fetch_day(d: dt.date, session: requests.Session | None = None, market: str =
             except (requests.RequestException, ValueError) as e:
                 if attempt == 2:
                     raise
-                log.warning("FSC %s p%s 실패(%s/3): %s", d, page, attempt + 1, e)
+                log.warning("FSC %s p%s 실패(%s/3): %s", cond, page, attempt + 1, e)
                 time.sleep(3 * (attempt + 1))
         out += items
-        if page * PAGE_ROWS >= total or not items:
+        if page * rows >= total or not items:
             return out
         page += 1
 
@@ -245,16 +258,23 @@ def load_new(conn, run_date: dt.date, max_back: int = 14) -> dict:
 
 
 # ---------------------------------------------------------------- 백필
-def backfill_dates(conn, dates: list[dt.date], sleep: float = 0.1) -> int:
-    """원천만 적재(수정주가 계산은 finalize 에서 종목별로 한 번에)."""
+def backfill_dates(conn, dates: list[dt.date], sleep: float = 0.1, chunk_days: int = 14) -> int:
+    """원천만 적재(수정주가 계산은 finalize 에서 종목별로 한 번에).
+    기간 조회로 약 2주씩 묶어 받는다(코스피 하루 약 950건 × 10거래일 ≈ 1회 10,000건)."""
+    dates = sorted(d for d in dates if d.weekday() < 5)
     n = 0
     with requests.Session() as s:
-        for d in dates:
-            if d.weekday() >= 5:
-                continue
-            rows = load_raw_day(conn, d, s)
+        i = 0
+        while i < len(dates):
+            start = dates[i]
+            end = min(start + dt.timedelta(days=chunk_days - 1), dates[-1])
+            rows = parse_items(fetch_range(start, end, s))
+            if rows:
+                upsert(conn, "daily_price_raw", RAW_COLS, [tuple(r[c] for c in RAW_COLS) for r in rows])
             conn.commit()
             n += len(rows)
+            while i < len(dates) and dates[i] <= end:
+                i += 1
             time.sleep(sleep)
     return n
 
