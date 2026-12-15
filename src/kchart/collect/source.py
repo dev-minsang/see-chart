@@ -91,6 +91,9 @@ def load_histories(conn, tickers: list[str], start: dt.date, end: dt.date) -> in
 def plan_backfill(conn, start: dt.date, end: dt.date, tickers: list[str], batch_size: int) -> list[list[str]]:
     """매핑 태스크 단위. fsc 는 날짜 묶음(하루 1회 호출로 전 종목), 나머지는 종목 묶음."""
     if name() == "fsc":
+        # 금융위 주식시세는 2020-01-02부터 있음(2026-12 실호출 확인). 그 이전은 호출해도 0건
+        floor = dt.date.fromisoformat(os.environ.get("FSC_DATA_START", "2020-01-02"))
+        start = max(start, floor)
         days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
         days = [d.isoformat() for d in days if d.weekday() < 5]
         size = batch_size * 4   # 날짜 하나가 API 1~2회라 종목 묶음보다 크게
