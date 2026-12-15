@@ -35,7 +35,9 @@ def _tickers(conn, end: dt.date, tickers: list[str] | None) -> list[str]:
     if tickers:
         return list(tickers)
     with conn.cursor() as cur:
-        cur.execute("SELECT DISTINCT ticker FROM v_universe WHERE trade_date = %s", (end,))
+        # end 가 휴장일이거나 원천 미갱신이어도 그 이전 마지막 거래일의 종목으로 판정한다
+        cur.execute("SELECT DISTINCT ticker FROM v_universe WHERE trade_date ="
+                    " (SELECT MAX(trade_date) FROM daily_price WHERE trade_date <= %s)", (end,))
         return [r["ticker"] for r in cur.fetchall()]
 
 
