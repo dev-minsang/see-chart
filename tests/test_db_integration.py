@@ -96,6 +96,7 @@ def test_pipeline(conn, fake_krx, tmp_path, monkeypatch):
     data = tmp_path / "site" / "data"
     summ = json.loads((data / "summary.json").read_text())
     assert summ["regime_counts"] == {"UP_TURN": 1, "NA": 1}
+    assert summ["data_source"]["name"] and "url" in summ["data_source"]
     assert summ["regime_changed"] == 1 and summ["changes"][0]["ticker"] == "005930"
     assert summ["changes"][0]["headline"] == "상승 전환"
     assert summ["pattern_counts"] == {"DOUBLE_BOTTOM": {"CONFIRMED": 1}}
