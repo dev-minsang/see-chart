@@ -1,0 +1,95 @@
+import pytest
+
+from chartlab.commentary import (
+    build_input, verify, generate_commentary, select_targets, template_text, run_batch, input_hash, josa,
+)
+
+
+@pytest.fixture
+def inp():
+    return build_input(
+        ticker="005930", name="삼성전자", trade_date="2026-12-15", regime="UP_TURN", prev_regime="RANGE",
+        regime_since="2026-12-15",
+        indicators=dict(close=71200, change_pct=3.42, ma20=68950.4, ma60=67010, ma120=66500, atr14=1510.2,
+                        atr_pct=2.12, adx14=21.37, slope60=0.418, vol_ratio=2.31, dist_ma20_atr=1.49),
+        tags=[{"tag": "VOL_SPIKE", "evidence": {"vol_ratio": 5.2}}],
+        patterns=[{"pattern": "DOUBLE_BOTTOM", "status": "CONFIRMED", "start_date": "2026-09-01",
+                   "end_date": "2026-11-20", "status_date": "2026-12-15",
+                   "points": {"lines": {"neckline": 70100.0}, "evidence": {"vol_ratio": 2.31}, "metrics": {}}}],
+    )
+
+
+def test_input_rounding(inp):
+    assert inp["지표"]["종가"] == 71200 and inp["지표"]["MA20"] == 68950
+    assert inp["지표"]["등락률_pct"] == 3.4 and inp["국면"]["이전"] == "횡보"
+    assert inp["패턴"][0]["넥라인"] == 70100
+
+
+def test_good_text_passes(inp):
+    out = {"title": "삼성전자, 횡보에서 상승 전환으로",
+           "body": "삼성전자의 국면이 2026-12-15에 횡보에서 상승 전환으로 바뀌었습니다. "
+                   "종가 71,200원이 MA20 68,950원과 60일 이동평균 67,010원 위에 있고, 거래량비는 2.3입니다. "
+                   "같은 날 넥라인 70,100원을 넘으며 쌍바닥이 완성됐습니다."}
+    assert verify(out, inp) == []
+
+
+@pytest.mark.parametrize("bad,why", [
+    ("종가 71,500원으로 올랐습니다. 거래량비는 2.3입니다.", "입력에 없는 숫자"),
+    ("종가가 MA20보다 2,250원 높습니다. 거래량비는 2.3입니다.", "입력에 없는 숫자"),      # 계산한 숫자
+    ("종가는 7만 1200원입니다. 거래량비는 2.3입니다.", "만·억"),
+    ("상승 전환입니다. 앞으로 추가 상승이 예상됩니다.", "금지 표현"),
+    ("상승 전환입니다.", "문장"),
+    ("12월 16일에 상승 전환이 확정됐습니다. 거래량비는 2.3입니다.", "날짜"),
+])
+def test_bad_text_fails(inp, bad, why):
+    errs = verify({"title": "삼성전자 상승 전환", "body": bad}, inp)
+    assert any(why in e for e in errs), errs
+
+
+def test_indicator_names_not_counted(inp):
+    out = {"title": "삼성전자 상승 전환", "body": "MA20과 60일선, 120일 이동평균 위에 있습니다. ATR(14)는 1,510원입니다."}
+    assert verify(out, inp) == []
+
+
+def test_template_always_valid(inp):
+    assert verify(template_text(inp), inp) == []
+    assert template_text(inp)["title"] == "삼성전자, 횡보에서 상승 전환으로"
+
+
+def test_josa():
+    assert josa("횡보", "으로/로") == "횡보로" and josa("대세 상승", "으로/로") == "대세 상승으로"
+    assert josa("삼성전자", "은/는") == "삼성전자는" and josa("현대차", "은/는") == "현대차는"
+
+
+class FakeClient:
+    model = "fake"
+
+    def __init__(self, outs):
+        self.outs, self.prompts = list(outs), []
+
+    def generate(self, system, user):
+        self.prompts.append(user)
+        return self.outs.pop(0)
+
+
+def test_retry_then_success(inp):
+    bad = {"title": "삼성전자 상승 전환", "body": "종가 71,500원입니다. 거래량비는 2.3입니다."}
+    good = {"title": "삼성전자 상승 전환", "body": "횡보에서 상승 전환으로 바뀌었습니다. 종가는 71,200원입니다."}
+    c = FakeClient([bad, good])
+    r = generate_commentary(inp, c)
+    assert r.source == "llm" and r.attempts == 2
+    assert "71,500" in c.prompts[1]  # 오류를 되돌려 줌
+
+
+def test_fallback_after_max_attempts(inp):
+    bad = {"title": "x", "body": "목표가 9만원입니다. 매수하세요."}
+    r = generate_commentary(inp, FakeClient([bad] * 3))
+    assert r.source == "template" and r.errors
+
+
+def test_select_and_skip(inp):
+    regimes = [{"ticker": "A", "regime": "RANGE", "prev_regime": "RANGE"},
+               {"ticker": "B", "regime": "UP_TURN", "prev_regime": "RANGE"}]
+    pats = [{"ticker": "C", "status": "CONFIRMED"}, {"ticker": "D", "status": "FORMING"}]
+    assert select_targets(regimes, pats) == {"B", "C"}
+    assert run_batch([inp], None, {input_hash(inp)}) == []

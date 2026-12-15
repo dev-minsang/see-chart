@@ -1,0 +1,415 @@
+"""LLM 해설 생성 (분류 정의서 v0.1 'LLM 해설 규칙').
+
+1. 대상 선정: 그날 국면이 바뀌었거나 패턴이 완성된 종목만 (select_targets).
+2. 입력: 계산된 값만 담은 JSON 하나 (build_input). 차트 이미지·뉴스 없음.
+3. 생성: Gemini 무료 구간, JSON 출력 강제 (GeminiClient).
+4. 검증: 본문·제목의 모든 숫자가 입력 JSON 값과 맞는지, 금지어·길이 (verify).
+   실패하면 오류를 알려주고 재생성, 그래도 실패하면 템플릿 문장 (template_text).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Iterable, Protocol
+
+REGIME_KO = {
+    "UP_STRONG": "대세 상승", "UP_TURN": "상승 전환", "RANGE": "횡보",
+    "DOWN_TURN": "하락 전환", "DOWN_STRONG": "대세 하락", "NA": "데이터 부족",
+}
+TAG_KO = {
+    "SURGE": "급등", "PLUNGE": "급락", "VOL_SPIKE": "거래량 폭증", "HIGH_52W": "52주 신고가",
+    "LOW_52W": "52주 신저가", "BOX_BREAK": "박스권 돌파", "PULLBACK": "눌림목", "REBOUND": "기술적 반등",
+}
+PATTERN_KO = {"DOUBLE_BOTTOM": "쌍바닥", "DOUBLE_TOP": "쌍봉", "HEAD_SHOULDERS": "헤드앤숄더", "TRIANGLE": "삼각수렴"}
+STATUS_KO = {"FORMING": "형성 중", "CONFIRMED": "완성", "INVALID": "무효"}
+
+# 예측·추천으로 읽힐 표현. 정의서: 매수·매도·목표가·전망 금지. 검증 단계에서 늘린다.
+BANNED = ["매수", "매도", "목표가", "전망", "추천", "유망", "기대", "예상", "상승할", "하락할",
+          "오를 것", "내릴 것", "반등할", "수익", "손절", "기회", "확실", "급등주", "투자하"]
+TITLE_MAX = 40
+SENT_MIN, SENT_MAX = 2, 3
+
+# 지표 이름 속 숫자는 인용 숫자로 세지 않는다 (MA20, 60일선, 52주 신고가, ATR(14) 등)
+_NAME_NUM = re.compile(
+    r"(MA|EMA)\s?\d+|(ATR|ADX)\s*\(\s*\d+\s*\)|(ATR|ADX)14|\d+\s*일\s*(이동\s*평균선?|이평선?|선|평균)|52\s*주"
+)
+_DATE_ISO = re.compile(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})")
+_DATE_KO = re.compile(r"(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+_NUM = re.compile(r"[-+−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+
+
+# ------------------------------------------------------------------ 대상 선정
+def select_targets(regimes: Iterable[dict], pattern_rows_today: Iterable[dict]) -> set[str]:
+    """regimes: {'ticker','regime','prev_regime'} (전날 대비), pattern_rows_today: patterns.status_on() 결과."""
+    out = {r["ticker"] for r in regimes if r.get("prev_regime") and r["regime"] != r["prev_regime"]}
+    out |= {r["ticker"] for r in pattern_rows_today if r["status"] == "CONFIRMED"}
+    return out
+
+
+# ------------------------------------------------------------------ 입력 JSON
+def _num(v, nd):
+    if v is None:
+        return None
+    v = round(float(v), nd)
+    return int(v) if nd == 0 else v
+
+
+def _price(v):
+    # 1,000원 이상은 원 단위 정수, 미만은 소수 2자리
+    return None if v is None else _num(v, 0 if abs(v) >= 1000 else 2)
+
+
+def build_input(*, ticker: str, name: str, trade_date: str, regime: str, prev_regime: str | None,
+                regime_since: str | None, indicators: dict, tags: list[dict] | None = None,
+                patterns: list[dict] | None = None) -> dict:
+    """해설 입력 JSON. 여기에 있는 숫자만 LLM이 인용할 수 있다.
+
+    indicators: close, change_pct, ma20, ma60, ma120, atr14, atr_pct, adx14, slope60, vol_ratio, dist_ma20_atr
+    tags: [{'tag': 'SURGE', 'evidence': {...}}]   (daily_tag 행)
+    patterns: patterns.to_rows() 행 중 오늘 상태가 바뀐 것
+    """
+    ind = indicators
+    data = {
+        "종목": {"코드": ticker, "이름": name},
+        "기준일": trade_date,
+        "국면": {"현재": REGIME_KO.get(regime, regime),
+                "이전": REGIME_KO.get(prev_regime, prev_regime) if prev_regime else None,
+                "현재_국면_시작일": regime_since},
+        "지표": {
+            "종가": _price(ind.get("close")),
+            "등락률_pct": _num(ind.get("change_pct"), 1),
+            "MA20": _price(ind.get("ma20")), "MA60": _price(ind.get("ma60")), "MA120": _price(ind.get("ma120")),
+            "ATR14": _price(ind.get("atr14")),
+            "ATR_pct": _num(ind.get("atr_pct"), 1),
+            "ADX14": _num(ind.get("adx14"), 1),
+            "기울기60_ATR배": _num(ind.get("slope60"), 2),
+            "거래량비": _num(ind.get("vol_ratio"), 1),
+            "이격도20_ATR배": _num(ind.get("dist_ma20_atr"), 1),
+        },
+        "이벤트": [],
+        "패턴": [],
+    }
+    for t in tags or []:
+        ev = {k: (_num(v, 2) if isinstance(v, (int, float)) else v) for k, v in (t.get("evidence") or {}).items()}
+        data["이벤트"].append({"이름": TAG_KO.get(t["tag"], t["tag"]), "근거": ev})
+    for p in patterns or []:
+        pts = p["points"]
+        item = {
+            "이름": PATTERN_KO.get(p["pattern"], p["pattern"]),
+            "상태": STATUS_KO.get(p["status"], p["status"]),
+            "시작일": p["start_date"], "상태일": p["status_date"],
+            "형성_거래일수": _days(p),
+        }
+        lines = pts.get("lines", {})
+        if isinstance(lines.get("neckline"), (int, float)):
+            item["넥라인"] = _price(lines["neckline"])
+        ev = pts.get("evidence") or {}
+        if ev.get("vol_ratio") is not None:
+            item["완성일_거래량비"] = _num(ev["vol_ratio"], 1)
+        if ev.get("direction"):
+            item["돌파_방향"] = "상방" if ev["direction"] == "UP" else "하방"
+        sub = pts.get("metrics", {}).get("subtype")
+        if sub:
+            item["유형"] = {"SYMMETRIC": "대칭", "ASCENDING": "상승형", "DESCENDING": "하락형"}[sub]
+        data["패턴"].append(item)
+    _drop_none(data)
+    return data
+
+
+def _days(p):
+    import pandas as pd
+    return int(len(pd.bdate_range(p["start_date"], p["end_date"])) - 1)
+
+
+def _drop_none(d):
+    if isinstance(d, dict):
+        for k in [k for k, v in d.items() if v is None]:
+            del d[k]
+        for v in d.values():
+            _drop_none(v)
+    elif isinstance(d, list):
+        for v in d:
+            _drop_none(v)
+
+
+def input_hash(inp: dict) -> str:
+    return hashlib.sha256(json.dumps(inp, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
+# ------------------------------------------------------------------ 숫자 검증
+def _walk_values(d):
+    if isinstance(d, dict):
+        for v in d.values():
+            yield from _walk_values(v)
+    elif isinstance(d, list):
+        for v in d:
+            yield from _walk_values(v)
+    else:
+        yield d
+
+
+def allowed_values(inp: dict):
+    nums, dates = set(), set()
+    for v in _walk_values(inp):
+        if isinstance(v, bool) or v is None:
+            continue
+        if isinstance(v, (int, float)):
+            nums.add(float(v))
+            nums.add(abs(float(v)))  # "3.2% 내렸다"처럼 부호를 말로 옮기는 경우
+        elif isinstance(v, str):
+            m = _DATE_ISO.fullmatch(v.strip())
+            if m:
+                dates.add((int(m[1]), int(m[2]), int(m[3])))
+            else:
+                for n in _NUM.findall(v):  # 문자열 안 숫자(종목 코드 등)
+                    nums.add(_to_float(n))
+    return nums, dates
+
+
+def _to_float(s: str) -> float:
+    return float(s.replace(",", "").replace("−", "-").replace("+", ""))
+
+
+def extract_numbers(text: str):
+    """(숫자 목록, 날짜 목록, 남은 문자열). 날짜와 지표 이름 속 숫자는 따로 뺀다."""
+    dates = []
+    t = text
+    for m in _DATE_ISO.finditer(t):
+        dates.append((int(m[1]), int(m[2]), int(m[3])))
+    t = _DATE_ISO.sub(" ", t)
+    for m in _DATE_KO.finditer(t):
+        dates.append((int(m[1]) if m[1] else None, int(m[2]), int(m[3])))
+    t = _DATE_KO.sub(" ", t)
+    t = _NAME_NUM.sub(" ", t)
+    return [m for m in _NUM.findall(t)], dates, t
+
+
+def _num_ok(token: str, allowed: set[float]) -> bool:
+    x = _to_float(token)
+    dec = len(token.split(".")[1]) if "." in token else 0
+    tol = 0.5 * 10 ** (-dec) + 1e-9   # 글에 적힌 자릿수만큼 반올림 허용 (3.42 -> "3.4")
+    return any(abs(abs(x) - abs(v)) <= tol for v in allowed)
+
+
+def verify(out: dict, inp: dict) -> list[str]:
+    errs = []
+    title, body = (out.get("title") or "").strip(), (out.get("body") or "").strip()
+    if not title or not body:
+        return ["title/body 비어 있음"]
+    if len(title) > TITLE_MAX:
+        errs.append(f"제목 {len(title)}자 > {TITLE_MAX}자")
+    n_sent = len([s for s in re.split(r"(?<=[.!?。])\s+", body) if s.strip()])
+    if not (SENT_MIN <= n_sent <= SENT_MAX):
+        errs.append(f"본문 {n_sent}문장 (2~3문장이어야 함)")
+    for w in BANNED:
+        if w in title or w in body:
+            errs.append(f"금지 표현 '{w}'")
+    if re.search(r"\d\s*(만|억|천)\s*원?", title + " " + body):
+        errs.append("숫자를 만·억 단위로 바꿔 씀 (입력 표기 그대로 써야 함)")
+    nums, dates = allowed_values(inp)
+    for text in (title, body):
+        toks, ds, _ = extract_numbers(text)
+        for tk in toks:
+            if not _num_ok(tk, nums):
+                errs.append(f"입력에 없는 숫자 '{tk}'")
+        for y, mth, d in ds:
+            if not any((y is None or y == Y) and mth == M and d == D for Y, M, D in dates):
+                errs.append(f"입력에 없는 날짜 {y or ''}-{mth}-{d}")
+    return errs
+
+
+# ------------------------------------------------------------------ 프롬프트
+SYSTEM_PROMPT = """너는 주식 차트의 '현재 국면'을 설명하는 해설 작성자다. 예측이나 투자 조언을 하지 않는다.
+
+규칙
+1. 사용자 메시지의 JSON에 있는 값만 쓴다. JSON에 없는 숫자, 날짜, 사실(뉴스, 실적, 업종 이야기)을 만들지 않는다.
+2. 숫자는 JSON에 적힌 값을 그대로 쓴다. 계산(차이, 비율, 합)을 하지 말고, '만 원'·'억'처럼 단위를 바꾸지 않는다. 가격 뒤에는 '원'을 붙인다.
+3. 미래를 말하지 않는다. '매수', '매도', '목표가', '전망', '추천', '기대', '예상', '~할 것' 같은 표현을 쓰지 않는다.
+4. title: 40자 이내 한 줄. 무엇이 바뀌었는지(국면 전환이나 패턴 완성)를 담는다.
+5. body: 2~3문장, 평서문(~습니다). 첫 문장은 무엇이 바뀌었는지, 다음 문장은 그 판단의 근거 지표 1~3개.
+6. 지표 이름은 'MA20', '60일 이동평균', 'ADX', '거래량비'처럼 쓰고, 처음 나오는 어려운 지표는 괄호로 짧게 풀어 쓴다.
+7. JSON 객체 {"title": ..., "body": ...} 만 출력한다."""
+
+
+def user_prompt(inp: dict, feedback: list[str] | None = None) -> str:
+    s = "다음 JSON만 근거로 해설을 써라.\n```json\n" + json.dumps(inp, ensure_ascii=False, indent=1) + "\n```"
+    if feedback:
+        s += "\n\n직전 답이 검증에서 떨어졌다. 아래 문제를 고쳐 다시 써라:\n- " + "\n- ".join(feedback)
+    return s
+
+
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {"title": {"type": "string"}, "body": {"type": "string"}},
+    "required": ["title", "body"],
+}
+
+
+# ------------------------------------------------------------------ LLM 클라이언트
+class LLMClient(Protocol):
+    model: str
+
+    def generate(self, system: str, user: str) -> dict: ...
+
+
+class QuotaExceeded(RuntimeError):
+    pass
+
+
+@dataclass
+class GeminiClient:
+    """google-genai SDK. 무료 구간 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 프로젝트별로 확인.
+
+    무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있다. 여기 넣는 값은 공개 시세 지표뿐이라 문제 없다.
+    """
+    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
+    rpm: int = int(os.getenv("GEMINI_RPM", "10"))           # 보수적으로. AI Studio 값에 맞춰 조정
+    max_calls: int = int(os.getenv("GEMINI_MAX_CALLS", "500"))  # 하루 배치 상한(RPD보다 작게)
+    temperature: float = 0.3
+    _client: object = None
+    _last: float = 0.0
+    calls: int = 0
+
+    def _c(self):
+        if self._client is None:
+            from google import genai
+            self._client = genai.Client(api_key=self.api_key)
+        return self._client
+
+    def generate(self, system: str, user: str) -> dict:
+        from google.genai import errors, types
+        if self.calls >= self.max_calls:
+            raise QuotaExceeded("배치 호출 상한 도달")
+        wait = 60.0 / self.rpm - (time.monotonic() - self._last)
+        if wait > 0:
+            time.sleep(wait)
+        cfg = types.GenerateContentConfig(
+            system_instruction=system, temperature=self.temperature, max_output_tokens=400,
+            response_mime_type="application/json", response_json_schema=OUTPUT_SCHEMA,
+        )
+        for attempt in range(4):
+            self._last = time.monotonic()
+            self.calls += 1
+            try:
+                resp = self._c().models.generate_content(model=self.model, contents=user, config=cfg)
+                return json.loads(resp.text)
+            except errors.ClientError as e:
+                if getattr(e, "code", None) == 429:
+                    if "per day" in str(e).lower() or "daily" in str(e).lower():
+                        raise QuotaExceeded(str(e)) from e
+                    time.sleep(min(60, 5 * 2 ** attempt))
+                    continue
+                raise
+            except errors.ServerError:
+                time.sleep(min(60, 5 * 2 ** attempt))
+            except json.JSONDecodeError:
+                return {}
+        raise RuntimeError("Gemini 호출 재시도 초과")
+
+
+# ------------------------------------------------------------------ 템플릿 대체문
+def _has_batchim(word: str) -> bool:
+    ch = word.strip()[-1:]
+    if not ch:
+        return False
+    if "가" <= ch <= "힣":
+        return (ord(ch) - 0xAC00) % 28 != 0
+    return ch in "013678LMNlmn"  # 영문·숫자 끝은 읽는 소리 기준 근사
+
+
+def josa(word: str, pair: str) -> str:
+    """josa('횡보', '으로/로') -> '횡보로'"""
+    a, b = pair.split("/")
+    if pair == "으로/로":
+        ch = word.strip()[-1:]
+        rieul = "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 == 8
+        return word + (b if (not _has_batchim(word) or rieul) else a)
+    return word + (a if _has_batchim(word) else b)
+
+
+def template_text(inp: dict) -> dict:
+    name = inp["종목"]["이름"]
+    g = inp["국면"]
+    ind = inp["지표"]
+    pats = [p for p in inp.get("패턴", []) if p.get("상태") == "완성"]
+    if g.get("이전") and g["이전"] != g["현재"]:
+        title = f"{name}, {g['이전']}에서 {josa(g['현재'], '으로/로')}"
+        first = f"{name}의 국면이 {g['이전']}에서 {josa(g['현재'], '으로/로')} 바뀌었습니다."
+    elif pats:
+        title = f"{name}, {pats[0]['이름']} 패턴 완성"
+        first = f"{name} 차트에서 {pats[0]['이름']} 패턴이 완성됐습니다."
+    else:
+        title = f"{name}, 현재 {g['현재']} 국면"
+        first = f"{josa(name, '은/는')} 현재 {g['현재']} 국면입니다."
+    parts = []
+    if "종가" in ind and "MA60" in ind:
+        parts.append(f"종가 {ind['종가']:,}원, 60일 이동평균 {ind['MA60']:,}원")
+    if "ADX14" in ind:
+        parts.append(f"ADX {ind['ADX14']}")
+    if "거래량비" in ind:
+        parts.append(f"거래량비 {ind['거래량비']}")
+    second = "판단 근거는 " + ", ".join(parts) + "입니다." if parts else "판단 근거는 계산된 지표입니다."
+    return {"title": title[:TITLE_MAX], "body": f"{first} {second}"}
+
+
+# ------------------------------------------------------------------ 실행
+@dataclass
+class Commentary:
+    ticker: str
+    trade_date: str
+    title: str
+    body: str
+    source: str            # llm | template | template_quota | template_error
+    model: str | None
+    attempts: int
+    input_hash: str
+    errors: list[str]
+    input_json: dict
+
+    def to_row(self) -> dict:
+        return {
+            "trade_date": self.trade_date, "ticker": self.ticker, "title": self.title, "body": self.body,
+            "source": self.source, "model": self.model, "attempts": self.attempts,
+            "input_hash": self.input_hash,
+            "input_json": json.dumps(self.input_json, ensure_ascii=False),
+            "verify_errors": json.dumps(self.errors, ensure_ascii=False) if self.errors else None,
+        }
+
+
+def generate_commentary(inp: dict, client: LLMClient | None, max_attempts: int = 3) -> Commentary:
+    tk, dt, h = inp["종목"]["코드"], inp["기준일"], input_hash(inp)
+    errs: list[str] = []
+    attempts = 0
+    if client is not None:
+        feedback = None
+        for attempts in range(1, max_attempts + 1):
+            try:
+                out = client.generate(SYSTEM_PROMPT, user_prompt(inp, feedback))
+            except QuotaExceeded as e:
+                t = template_text(inp)
+                return Commentary(tk, dt, t["title"], t["body"], "template_quota", client.model, attempts, h, [str(e)], inp)
+            except Exception as e:  # 네트워크 등. 배치를 멈추지 않는다
+                t = template_text(inp)
+                return Commentary(tk, dt, t["title"], t["body"], "template_error", client.model, attempts, h, [repr(e)], inp)
+            errs = verify(out, inp)
+            if not errs:
+                return Commentary(tk, dt, out["title"].strip(), out["body"].strip(), "llm", client.model, attempts, h, [], inp)
+            feedback = errs
+    t = template_text(inp)
+    assert not verify(t, inp), verify(t, inp)
+    return Commentary(tk, dt, t["title"], t["body"], "template", getattr(client, "model", None), attempts, h, errs, inp)
+
+
+def run_batch(inputs: list[dict], client: LLMClient | None, done_hashes: set[str] = frozenset()) -> list[Commentary]:
+    """done_hashes: 이미 생성한 (입력 해시). 재실행해도 같은 입력은 다시 부르지 않는다."""
+    out = []
+    for inp in inputs:
+        if input_hash(inp) in done_hashes:
+            continue
+        out.append(generate_commentary(inp, client))
+    return out
