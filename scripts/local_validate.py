@@ -8,7 +8,7 @@
 
 실행:
     export MARIADB_PORT=3307 MARIADB_PASSWORD=kcpw KCHART_PRICE_SOURCE=fsc DATA_GO_KR_SERVICE_KEY='<Decoding 키>'
-    python scripts/local_validate.py                  # 전체 (fsc: 2020-01-02 ~ 어제, 약 1,700회 호출)
+    python scripts/local_validate.py                  # 전체 (fsc: 2020-01-02 ~ 어제, 2주 단위 약 180회 호출)
     python scripts/local_validate.py --skip-load      # 적재는 끝났고 판정·리포트만 다시
 
 결과: out/validation/report.html, eye_check_50.csv, sweep.csv, charts/*.png
