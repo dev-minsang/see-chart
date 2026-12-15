@@ -5,7 +5,7 @@
   (최근 N봉만 자르면 지그재그 시작점이 흔들려 유니크 키 start_date 가 바뀜).
   그래서 수정주가 재적재 종목도 따로 처리할 필요가 없다.
 - (ticker, pattern, start_date, rule_ver) 가 같은 패턴의 식별자.
-  재계산 결과에 없는 같은 rule_ver 행(수정주가 재적재로 사라진 패턴)은 지운다.
+  재계산 결과에 없는 행(수정주가 재적재로 사라진 패턴, 옛 rule_ver 행)은 지운다.
 - 반환값: upsert 한 행 수.
 """
 from __future__ import annotations
@@ -58,8 +58,10 @@ def rows_for_ticker(ticker: str, prices: pd.DataFrame) -> list[dict]:
 
 
 def _delete_stale(conn, ticker: str, keep: set[tuple[str, str]]) -> None:
-    """keep: 이번 계산에 나온 (pattern, start_date). 나머지 같은 rule_ver 행은 지운다."""
+    """keep: 이번 계산에 나온 (pattern, start_date). 나머지 같은 rule_ver 행과 다른 rule_ver 행은 지운다
+    (규칙이 바뀌면 전체 이력을 새 규칙으로 다시 계산하므로 옛 규칙 행이 화면에 섞이지 않게)."""
     with conn.cursor() as cur:
+        cur.execute("DELETE FROM pattern_track WHERE ticker = %s AND rule_ver <> %s", (ticker, RULE_VER))
         cur.execute("SELECT pattern_id, pattern, start_date FROM pattern_track WHERE ticker = %s AND rule_ver = %s",
                     (ticker, RULE_VER))
         stale = [r["pattern_id"] for r in cur.fetchall() if (r["pattern"], str(r["start_date"])) not in keep]

@@ -28,17 +28,18 @@ P = dict(
     # 쌍바닥·쌍봉
     dbl_gap_min=15, dbl_gap_max=120,     # 두 저점(고점) 간격, 거래일
     dbl_level_tol_atr=1.0,               # 두 저점 차이
-    dbl_neck_depth_atr=2.0,              # 넥라인과 낮은 저점 차이
+    dbl_neck_depth_atr=4.0,              # 넥라인과 낮은 저점 차이 (p0.2: 2→4, 두 바닥 사이 반등이 너무 얕으면 바닥이 아님)
     dbl_prior_lookback=60, dbl_prior_move_atr=5.0,  # 선행 하락(상승)
     dbl_timeout=60,                      # L2 후 완성 대기
     # 헤드앤숄더
     hs_head_over_atr=1.0, hs_shoulder_tol_atr=1.5,
     hs_neck_slope_atr=0.05, hs_len_min=30, hs_len_max=200, hs_timeout=40,
+    hs_prior_lookback=60, hs_prior_move_atr=5.0,  # p0.2: 왼쪽 어깨 전 실제 상승폭 (기울기60>0 대체)
     # 삼각수렴
     tri_len_min=20, tri_len_max=120, tri_flat_atr=0.02,
     tri_start_width_atr=4.0, tri_width_ratio=0.5, tri_fit_tol_atr=0.75, tri_invalid_frac=0.75,
     # 공통
-    break_atr=0.25,                      # 넥라인·추세선 돌파 여유
+    break_atr=0.5,                       # 넥라인·추세선 돌파 여유 (p0.2: 0.25→0.5, 종가 기준 1~1.5% 안팎 확인 돌파)
     fail_atr=0.5,                        # 무효 여유
 )
 
@@ -133,8 +134,9 @@ def _head_shoulders(df, piv: list[Pivot]) -> Candidate | None:
     slope = (n2.price - n1.price) / (n2.idx - n1.idx)
     if abs(slope) > P["hs_neck_slope_atr"] * atr:
         return None
-    s60 = df["slope60"].iloc[ls.idx]
-    if not (np.isfinite(s60) and s60 > 0):
+    # 헤드앤숄더는 '상승 끝의 반전' 모양이라 앞선 상승이 실제로 있어야 한다
+    prior = _prior_move(df, ls.idx, "H", P["hs_prior_lookback"])
+    if prior < P["hs_prior_move_atr"] * ls.atr:
         return None
     head = hd.price
 
@@ -155,7 +157,7 @@ def _head_shoulders(df, piv: list[Pivot]) -> Candidate | None:
         {"neck_slope_per_day": slope, "neck_left": n1.price, "neck_right": n2.price,
          "head": head, "length_days": length,
          "head_over_atr": (head - max(ls.price, rs.price)) / atr,
-         "shoulder_diff_atr": abs(ls.price - rs.price) / atr, "slope60_before": float(s60)},
+         "shoulder_diff_atr": abs(ls.price - rs.price) / atr, "prior_move_atr": prior / ls.atr},
         step=step,
     )
 
