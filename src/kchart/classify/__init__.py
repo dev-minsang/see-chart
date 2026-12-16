@@ -66,6 +66,20 @@ def _clean(v):
     return v
 
 
+def _evidence_json(ev: dict) -> str:
+    """NaN·inf 는 JSON 이 아니라(MariaDB JSON_VALID 실패) null 로 바꾼다. numpy 값은 float 로."""
+    import math
+
+    def fix(v):
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return v
+        return None if math.isnan(f) or math.isinf(f) else f
+
+    return json.dumps({k: fix(v) for k, v in ev.items()}, allow_nan=False, ensure_ascii=False)
+
+
 def _rows(res: pd.DataFrame, ticker: str) -> tuple[list[tuple], list[tuple]]:
     res = res.copy()
     res.index.name = "trade_date"
@@ -73,7 +87,7 @@ def _rows(res: pd.DataFrame, ticker: str) -> tuple[list[tuple], list[tuple]]:
     res["halted"] = res["halted"].astype(int)
     reg = [tuple(_clean(v) for v in r) for r in res[REGIME_COLS].itertuples(index=False)]
     tg = pipeline.to_tag_rows(res)
-    tags = [(_clean(r.trade_date), r.ticker, r.tag, json.dumps(r.evidence, default=float), RULE_VER)
+    tags = [(_clean(r.trade_date), r.ticker, r.tag, _evidence_json(r.evidence), RULE_VER)
             for r in tg.itertuples(index=False)]
     return reg, tags
 
