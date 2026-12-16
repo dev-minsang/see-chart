@@ -1,9 +1,14 @@
 // 일봉 캔들 차트 (의존성 없음, canvas)
 // series: {d,o,h,l,c,v,ma20,ma60,ma120,regime} 열 단위 배열
-import { REGIME, won } from './common.js';
+import { REGIME, won, cssVar } from './common.js';
 
-const UP = '#D0222F', DOWN = '#1D5FD1', GRID = '#EEF0F3', AXIS = '#7A8494';
-const MA = { ma20: '#F0A020', ma60: '#2E9E6A', ma120: '#8B5CF6' };
+export const MA = { ma20: '#f79009', ma60: '#7a5af8', ma120: '#12b76a' };
+let UP, DOWN, GRID, AXIS, PAT, NECK, BAND = {};
+function palette() {
+  UP = cssVar('--up'); DOWN = cssVar('--down'); GRID = cssVar('--line'); AXIS = cssVar('--ink-3');
+  PAT = cssVar('--pattern'); NECK = cssVar('--warn');
+  for (const [k, r] of Object.entries(REGIME)) BAND[k] = cssVar(r.v);
+}
 const PAD = { l: 8, r: 64, t: 12, b: 24 };
 
 export class CandleChart {
@@ -11,12 +16,13 @@ export class CandleChart {
     this.box = box; this.s = series; this.patterns = patterns;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('role', 'img');
-    this.tip = document.createElement('div'); this.tip.className = 'tip';
+    this.tip = document.createElement('div'); this.tip.className = 'chart-tip';
     box.append(this.canvas, this.tip);
     this.dateIdx = new Map(series.d.map((d, i) => [d, i]));
     this.setRange(120);
     this.hover = -1;
     new ResizeObserver(() => this.draw()).observe(box);
+    window.addEventListener('themechange', () => this.draw());
     this.canvas.addEventListener('pointermove', (e) => this.onMove(e));
     this.canvas.addEventListener('pointerleave', () => { this.hover = -1; this.tip.style.display = 'none'; this.draw(); });
   }
@@ -38,6 +44,7 @@ export class CandleChart {
 
   draw() {
     const g = this.geom(); if (g.w <= 0) return;
+    palette();
     const dpr = window.devicePixelRatio || 1;
     const c = this.canvas; c.width = g.w * dpr; c.height = g.h * dpr;
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -61,16 +68,17 @@ export class CandleChart {
     let runStart = start;
     for (let i = start + 1; i <= end; i++) {
       if (i === end || s.regime[i] !== s.regime[runStart]) {
-        const R = REGIME[s.regime[runStart]] || REGIME.NA;
+        const code = s.regime[runStart] || 'NA', col = BAND[code] || AXIS;
         const x0 = PAD.l + (runStart - start) * bw, x1 = PAD.l + (i - start) * bw;
-        ctx.fillStyle = R.band; ctx.fillRect(x0, g.priceTop, x1 - x0, g.priceH);
-        ctx.fillStyle = R.color; ctx.fillRect(x0, g.stripTop, x1 - x0, g.strip);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = code === 'RANGE' || code === 'NA' ? 0.05 : 0.08; ctx.fillRect(x0, g.priceTop, x1 - x0, g.priceH);
+        ctx.globalAlpha = 1; ctx.fillRect(x0, g.stripTop, x1 - x0, g.strip);
         runStart = i;
       }
     }
 
     // 격자와 가격축
-    ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.font = '11px Pretendard, system-ui, sans-serif'; ctx.textBaseline = 'middle';
     const ticks = niceTicks(lo, hi, 5);
     for (const t of ticks) {
       const yy = Math.round(y(t)) + 0.5;
@@ -98,9 +106,10 @@ export class CandleChart {
     for (let i = start; i < end; i++) {
       const up = s.c[i] >= s.o[i];
       const vh = (s.v[i] / vmax) * g.volH;
-      ctx.fillStyle = up ? 'rgba(208,34,47,.35)' : 'rgba(29,95,209,.35)';
+      ctx.fillStyle = up ? UP : DOWN; ctx.globalAlpha = 0.35;
       ctx.fillRect(x(i) - Math.max(1, bw * 0.35), g.volTop + g.volH - vh, Math.max(1, bw * 0.7), vh);
     }
+    ctx.globalAlpha = 1;
 
     // 이동평균
     for (const [k, col] of Object.entries(MA)) {
@@ -127,7 +136,7 @@ export class CandleChart {
     // 십자선
     if (this.hover >= start && this.hover < end) {
       const xx = Math.round(x(this.hover)) + 0.5;
-      ctx.strokeStyle = 'rgba(20,23,31,.35)'; ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = AXIS; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(xx, g.priceTop); ctx.lineTo(xx, g.stripTop + g.strip); ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -137,17 +146,19 @@ export class CandleChart {
     const { start, end } = this;
     const xi = (d) => { const i = this.dateIdx.get(d); return i == null ? null : i; };
     for (const p of this.patterns) {
-      const col = p.status === 'INVALID' ? '#9AA1AD' : '#5B3FA8';
+      const col = p.status === 'INVALID' ? AXIS : PAT;
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
       for (const ln of p.lines || []) {
         const a = xi(ln.from.d), b = xi(ln.to.d); if (a == null || b == null || b < start) continue;
+        ctx.strokeStyle = ln.name === 'neckline' ? NECK : col; ctx.fillStyle = ctx.strokeStyle;
         ctx.setLineDash(ln.name === 'neckline' ? [6, 4] : []);
         ctx.beginPath(); ctx.moveTo(this.x(Math.max(a, start)), this.y(interp(ln, a, b, Math.max(a, start)))); ctx.lineTo(this.x(b), this.y(ln.to.p)); ctx.stroke();
         ctx.setLineDash([]);
         if (ln.name === 'neckline') {
-          ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+          ctx.font = '600 11px Pretendard, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
           ctx.fillText(`넥라인 ${won(ln.to.p)}`, this.x(b) - 4, this.y(ln.to.p) - 4);
         }
+        ctx.strokeStyle = col; ctx.fillStyle = col;
       }
       // 꼭짓점 연결선
       const pts = (p.points || []).map((q) => ({ ...q, i: xi(q.d) })).filter((q) => q.i != null && q.i >= start && q.i < end);
@@ -156,7 +167,7 @@ export class CandleChart {
         pts.forEach((q, k) => k ? ctx.lineTo(this.x(q.i), this.y(q.p)) : ctx.moveTo(this.x(q.i), this.y(q.p)));
         ctx.stroke(); ctx.globalAlpha = 1;
       }
-      ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.font = '600 11px Pretendard, system-ui, sans-serif'; ctx.textAlign = 'center';
       for (const q of pts) {
         const xx = this.x(q.i), yy = this.y(q.p);
         ctx.beginPath(); ctx.arc(xx, yy, 3.5, 0, Math.PI * 2); ctx.fill();
@@ -178,8 +189,8 @@ export class CandleChart {
     const s = this.s, prev = i > 0 ? s.c[i - 1] : s.o[i];
     const ch = ((s.c[i] / prev - 1) * 100);
     const R = REGIME[s.regime[i]] || REGIME.NA;
-    this.tip.innerHTML = `<b>${s.d[i]}</b> · <span style="color:${R.color === '#8A93A3' ? '#C9CED6' : R.color}">●</span> ${R.ko}<br>
-      시 ${won(s.o[i])} 고 ${won(s.h[i])}<br>저 ${won(s.l[i])} 종 ${won(s.c[i])} <span style="color:${ch >= 0 ? '#FF8A93' : '#8DB4FF'}">${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</span><br>
+    this.tip.innerHTML = `<b>${s.d[i]}</b> · ${R.arrow} ${R.ko}<br>
+      시 ${won(s.o[i])} 고 ${won(s.h[i])}<br>저 ${won(s.l[i])} 종 ${won(s.c[i])} (${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)<br>
       거래량 ${won(s.v[i])}`;
     this.tip.style.display = 'block';
     const tw = this.tip.offsetWidth, x = this.x(i);
