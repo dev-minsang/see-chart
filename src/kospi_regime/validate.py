@@ -103,7 +103,7 @@ def checks(s: dict) -> pd.DataFrame:
 def sweep(prices: dict[str, pd.DataFrame], base: Rules, variants: dict[str, dict], start: str) -> pd.DataFrame:
     """임계값 하나씩 바꿔 분포·전환 빈도를 비교한다."""
     rows = []
-    for name, kw in {"기준(v0.1)": {}, **variants}.items():
+    for name, kw in {f"기준({base.rule_ver})": {}, **variants}.items():
         res = pipeline.run_many(prices, base.with_(**kw), start=start)
         s = summary(res)
         q = event_quality(res)

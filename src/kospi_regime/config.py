@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 
-RULE_VER = "v0.1"
+RULE_VER = "v0.2"
 
 # 국면 코드 (daily_regime.regime ENUM과 동일)
 UP_STRONG = "UP_STRONG"
@@ -62,7 +62,9 @@ class Rules:
     # 상승/하락 전환
     turn_lookback: int = 60  # 직전 N일 안에 반대 계열 또는 횡보 국면이 있었어야 진입
     turn_below_ma20_days: int = 3
+    turn_exit_ma: int = 20  # 전환 국면 이탈 기준선 (20 또는 60)
     turn_to_strong_min_days: int = 20  # 전환 → 대세 승격 최소 유지일
+    persist_promote_days: int | None = None  # 전환이 이만큼 이어지고 이평 배열이 유지되면 ADX 없이 대세로 승격 (v0.2 후보)
 
     # 깜빡임 방지
     confirm_days: int = 3
@@ -71,6 +73,7 @@ class Rules:
     # 이벤트
     shock_atr: float = 2.5
     shock_pct: float = 5.0
+    shock_pct_any: float | None = None  # 이 % 이상이면 ATR과 무관하게 급등·급락 (v0.2 후보)
     vol_spike_ratio: float = 5.0
     vol_spike_min_value: float = 1e9  # 거래대금 10억 원
     high_low_n: int = 250
@@ -99,10 +102,14 @@ class Rules:
         return asdict(self)
 
 
-DEFAULT_RULES = Rules()
+V01_RULES = Rules(rule_ver="v0.1")
 
-V02_CANDIDATE = Rules(
-    rule_ver="v0.2c",
+V02_RULES = Rules(
+    rule_ver="v0.2",
+    # 실데이터 검증(2026-12-16)에서 찾은 깜빡임 원인 보정
+    strong_adx_out=0.0,   # 대세 이탈에서 ADX 조건 제거: 추세 중 쉬어갈 때 ADX가 20 아래로 내려가 대세↔전환이 오감
+    turn_exit_ma=60,      # 전환 이탈을 MA20 → MA60: 전환→횡보의 97%가 MA20 아래 3일 때문
+    shock_pct_any=10.0,   # ±10% 이상은 ATR과 무관하게 급등·급락 (−10% 일의 72%가 v0.1에서 누락)
     strong_ma200=True,
     strong_52w_pos=0.75,
     min_hold_days=10,
@@ -110,4 +117,8 @@ V02_CANDIDATE = Rules(
     pullback_adx_min=25.0,
     pullback_max_depth_atr=4.0,
     gap_atr=0.5,
+    persist_promote_days=60,  # 완만하지만 오래 가는 추세가 1년 넘게 "전환"으로 남는 문제 보정
 )
+
+DEFAULT_RULES = V02_RULES
+V02_CANDIDATE = V02_RULES  # 이전 이름 호환
