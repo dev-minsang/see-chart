@@ -14,7 +14,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from kospi_regime import collect, pipeline, validate  # noqa: E402
-from kospi_regime.config import DEFAULT_RULES, REGIME_KO, RULE_VER, TAG_KO  # noqa: E402
+from kospi_regime.config import DEFAULT_RULES, REGIME_KO, RULE_VER, TAG_KO, V02_CANDIDATE  # noqa: E402
 
 SWEEP = {
     "대세 ADX 진입 20/이탈 15": dict(strong_adx_in=20, strong_adx_out=15),
@@ -24,6 +24,16 @@ SWEEP = {
     "확인일 2일": dict(confirm_days=2),
     "확인일 5일": dict(confirm_days=5),
     "급변 즉시전환 끔": dict(shock_immediate=False),
+    # v0.2 후보 (해외 문헌 대조 문서) — 하나씩, 그리고 전체
+    "v0.2 #1 대세에 MA200 방향": dict(strong_ma200=True),
+    "v0.2 #2 대세에 52주 위치 75%": dict(strong_52w_pos=0.75),
+    "v0.2 #3 최소 유지 5일": dict(min_hold_days=5),
+    "v0.2 #3 최소 유지 10일": dict(min_hold_days=10),
+    "v0.2 #3 최소 유지 20일": dict(min_hold_days=20),
+    "v0.2 #4 돌파 관통 0.25 ATR": dict(box_break_atr=0.25),
+    "v0.2 #5 눌림목 ADX≥25·깊이≤4 ATR": dict(pullback_adx_min=25.0, pullback_max_depth_atr=4.0),
+    "v0.2 #6 갭 0.5 ATR": dict(gap_atr=0.5),
+    "v0.2 후보 전체": {k: v for k, v in V02_CANDIDATE.to_dict().items() if k != "rule_ver"},
 }
 
 
