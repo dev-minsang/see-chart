@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 from . import indicators, regime, tags
-from .config import DEFAULT_RULES, NA, RULE_VER, TAGS, Rules
+from .config import DEFAULT_RULES, NA, TAGS, Rules
 
 
 def run_one(prices: pd.DataFrame, rules: Rules = DEFAULT_RULES) -> pd.DataFrame:
@@ -37,7 +37,7 @@ def run_one(prices: pd.DataFrame, rules: Rules = DEFAULT_RULES) -> pd.DataFrame:
     res[TAGS] = res[TAGS].astype("boolean").fillna(False).astype(bool)
     for c in ["open", "high", "low", "close", "volume"]:
         res[c] = px[c]
-    res["rule_ver"] = RULE_VER
+    res["rule_ver"] = rules.rule_ver
     return res
 
 

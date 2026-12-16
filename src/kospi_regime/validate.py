@@ -44,6 +44,22 @@ def transitions_per_year(res: pd.DataFrame) -> pd.Series:
     return (n_trans / (days / 250)).dropna()
 
 
+def event_quality(res: pd.DataFrame, box_n: int = 60, horizon_box: int = 10, horizon_pb: int = 20) -> dict:
+    """v0.2 후보 비교용: 가짜 돌파 비율, 눌림목 뒤 하락 전환 비율."""
+    x = res.sort_values(["ticker", "trade_date"])
+    g = x.groupby("ticker")
+    # 돌파일 기준선(직전 box_n일 최고가) 아래로 horizon_box 안에 종가가 내려오면 가짜 돌파
+    fut_min_close = g["close"].transform(lambda s: s[::-1].rolling(horizon_box, min_periods=1).min()[::-1].shift(-1))
+    bb = x[x["BOX_BREAK"]]
+    box_fail = float((fut_min_close.loc[bb.index] < bb[f"hh{box_n}"]).mean()) if len(bb) else float("nan")
+    x = x.assign(_down=x["regime"].isin(["DOWN_TURN", "DOWN_STRONG"]).astype(float))
+    fut_down = x.groupby("ticker")["_down"].transform(
+        lambda s: s[::-1].rolling(horizon_pb, min_periods=1).max()[::-1].shift(-1))
+    pb = x[x["PULLBACK"]]
+    pb_fail = float((fut_down.loc[pb.index] > 0).mean()) if len(pb) else float("nan")
+    return {"box_n": len(bb), "box_fail": box_fail, "pb_n": len(pb), "pb_fail": pb_fail}
+
+
 def summary(res: pd.DataFrame) -> dict:
     sh = regime_share(res)
     sp = spells(res)
@@ -90,7 +106,11 @@ def sweep(prices: dict[str, pd.DataFrame], base: Rules, variants: dict[str, dict
     for name, kw in {"기준(v0.1)": {}, **variants}.items():
         res = pipeline.run_many(prices, base.with_(**kw), start=start)
         s = summary(res)
+        q = event_quality(res)
         row = {"변형": name, "전환/년 중앙값": round(s["trans_per_year_median"], 2),
+               "가짜 돌파 비율": round(q["box_fail"], 3), "돌파 건수": q["box_n"],
+               "눌림목 뒤 20일 내 하락 전환": round(q["pb_fail"], 3), "눌림목 건수": q["pb_n"],
+               "갭 하루 %": round(float(s["tag_daily_mean_pct"][["GAP_UP", "GAP_DOWN"]].sum()), 2),
                "5일 이하 구간 비율": round(s["short_spell_ratio"], 3), "A→B→A 깜빡임 비율": round(s["flicker_ratio"], 3)}
         row.update({REGIME_KO[k]: round(v, 3) for k, v in s["share_mean"].items()})
         rows.append(row)

@@ -27,7 +27,7 @@ REGIME_KO = {
 }
 
 # 이벤트 태그 코드 (daily_tag.tag)
-TAGS = ["SURGE", "PLUNGE", "VOL_SPIKE", "HIGH_52W", "LOW_52W", "BOX_BREAK", "PULLBACK", "REBOUND"]
+TAGS = ["SURGE", "PLUNGE", "VOL_SPIKE", "HIGH_52W", "LOW_52W", "BOX_BREAK", "PULLBACK", "REBOUND", "GAP_UP", "GAP_DOWN"]
 TAG_KO = {
     "SURGE": "급등",
     "PLUNGE": "급락",
@@ -37,11 +37,14 @@ TAG_KO = {
     "BOX_BREAK": "박스권 돌파",
     "PULLBACK": "눌림목",
     "REBOUND": "기술적 반등",
+    "GAP_UP": "상승 갭",
+    "GAP_DOWN": "하락 갭",
 }
 
 
 @dataclass(frozen=True)
 class Rules:
+    rule_ver: str = RULE_VER
     # 지표
     atr_n: int = 14
     adx_n: int = 14
@@ -80,6 +83,15 @@ class Rules:
     rebound_lookback: int = 20
     rebound_rise_atr: float = 2.0
 
+    # ---- v0.2 후보 (해외 문헌 대조 문서). 기본값 = 꺼짐(v0.1과 동일) ----
+    strong_ma200: bool = False            # 대세 진입에 MA200 방향(20일 전 대비) 조건 (Weinstein·Minervini)
+    strong_52w_pos: float | None = None   # 대세 상승: 종가 >= 52주 고가 × 값, 대세 하락: 종가 <= 52주 저가 ÷ 값 (Minervini)
+    min_hold_days: int = 0                # 확정 국면 최소 유지일, 급등·급락일 예외 (Pagan·Sossounov)
+    box_break_atr: float = 0.0            # 박스권 돌파 관통 폭 (Edwards & Magee, Murphy)
+    pullback_adx_min: float | None = None # 눌림목 ADX 하한 (Raschke)
+    pullback_max_depth_atr: float | None = None  # 눌림목 조정 깊이 상한
+    gap_atr: float | None = None          # 갭 태그: 시가가 전일 고가·저가에서 이 ATR 이상 떨어지고 당일 미충전 (Murphy)
+
     def with_(self, **kw) -> "Rules":
         return replace(self, **kw)
 
@@ -88,3 +100,14 @@ class Rules:
 
 
 DEFAULT_RULES = Rules()
+
+V02_CANDIDATE = Rules(
+    rule_ver="v0.2c",
+    strong_ma200=True,
+    strong_52w_pos=0.75,
+    min_hold_days=10,
+    box_break_atr=0.25,
+    pullback_adx_min=25.0,
+    pullback_max_depth_atr=4.0,
+    gap_atr=0.5,
+)

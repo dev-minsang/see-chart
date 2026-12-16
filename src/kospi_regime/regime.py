@@ -39,8 +39,20 @@ def conditions(ind: pd.DataFrame, r: Rules = DEFAULT_RULES) -> pd.DataFrame:
     above20 = _run_length((c > ma20).to_numpy())
     k = pd.DataFrame(index=ind.index)
     k["in_us"] = (c > ma60) & (ma60 > ma120) & (s >= r.strong_slope_in) & (a >= r.strong_adx_in)
+    if r.strong_ma200:  # MA200 이 아직 없으면(상장 200일 미만) 조건 생략
+        have = ind["ma200"].notna()
+        k["in_us"] &= ~have | ind["ma200_up"]
+    if r.strong_52w_pos:
+        hh, ll = ind[f"hh{r.high_low_n}"], ind[f"ll{r.high_low_n}"]
+        k["in_us"] &= hh.isna() | (c >= hh * r.strong_52w_pos)
     k["out_us"] = (below60 >= r.strong_below_ma60_days) | (a < r.strong_adx_out) | (s < r.strong_slope_out)
     k["in_ds"] = (c < ma60) & (ma60 < ma120) & (s <= -r.strong_slope_in) & (a >= r.strong_adx_in)
+    if r.strong_ma200:
+        have = ind["ma200"].notna()
+        k["in_ds"] &= ~have | ind["ma200_down"]
+    if r.strong_52w_pos:
+        ll = ind[f"ll{r.high_low_n}"]
+        k["in_ds"] &= ll.isna() | (c <= ll / r.strong_52w_pos)
     k["out_ds"] = (above60 >= r.strong_below_ma60_days) | (a < r.strong_adx_out) | (s > -r.strong_slope_out)
     k["in_ut"] = (c > ma60) & (ma20 > ma60) & (s > 0)
     k["out_ut"] = (below20 >= r.turn_below_ma20_days) | (s <= 0)
@@ -107,7 +119,8 @@ def classify(ind: pd.DataFrame, shock: pd.Series | None = None, r: Rules = DEFAU
             off_run = 0
         else:
             off_run += 1
-            if off_run >= r.confirm_days or (r.shock_immediate and shock_arr[i]):
+            held = days_in >= r.min_hold_days
+            if (off_run >= r.confirm_days and held) or (r.shock_immediate and shock_arr[i]):
                 state, state_since, days_in, off_run = desired, dates[i], 0, 0
 
         days_in += 1
