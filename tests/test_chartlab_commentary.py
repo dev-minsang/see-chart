@@ -161,3 +161,12 @@ def test_period_words_do_not_hide_fake_counts(inp):
     assert any("37" in e for e in errs)
     errs = verify({"title": "삼성전자 상승 전환", "body": "상승 전환입니다. 20일 연속 올랐습니다."}, inp)
     assert any("20" in e for e in errs)
+
+
+def test_regime_entry_wording_allowed_but_trade_entry_banned():
+    from chartlab.commentary import verify
+    inp = {"종목명": "가", "기준일": "2026-12-15", "종가": 6920}
+    ok = {"title": "가, 대세 하락 국면 진입", "body": "가는 2026-12-15에 대세 하락 국면으로 진입했습니다. 종가는 6920원입니다."}
+    assert not [e for e in verify(ok, inp) if "금지" in e]
+    bad = {"title": "가 진입 구간", "body": "가는 2026-12-15 진입 시점으로 보입니다. 종가는 6920원입니다."}
+    assert any("진입" in e for e in verify(bad, inp))
