@@ -40,33 +40,30 @@ tests/                pytest (DB 통합 테스트는 KCHART_IT=1)
 
 ## 로컬 실행 (맥, Apple Silicon)
 
-VM 없이 맥에서 같은 compose 로 돌린다. 이미지·MariaDB 모두 ARM64 를 지원한다.
+VM 없이 맥에서 같은 compose 로 돌린다. 필요한 인프라(MariaDB, Airflow, Postgres, 일회성 작업용 `tools`)는
+모두 `docker/docker-compose.yml` 에 있고, 맥에는 Docker Desktop·git·make(기본 포함)만 있으면 된다.
+Python 패키지·Node·wrangler 는 이미지 안에 있다. 명령은 저장소 루트에서 `make` 로 실행한다(`make -n <대상>` 으로 실제 명령 확인).
 
 1. Docker Desktop 설치 → Settings › Resources 에서 메모리 **6GB 이상**, 디스크 20GB 이상
-   (Airflow 4개 컨테이너 + Postgres + MariaDB. MariaDB 버퍼풀은 1GB로 잡혀 있음)
-2. 저장소 받기와 `.env` 만들기
+2. 저장소 받기와 `.env`
    ```bash
    git clone https://github.com/dev-minsang/see-chart.git && cd see-chart
-   cp .env.example .env
+   make env      # .env 생성 + 내부 비밀번호·FERNET_KEY 랜덤 생성 + docker/.env 링크, 비어 있는 외부 값 목록 출력
    ```
-   채울 값: `FERNET_KEY`, `AIRFLOW_JWT_SECRET`, `AIRFLOW_META_DB_PASSWORD`, `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD`
-   (비밀번호는 영숫자만), `KCHART_PRICE_SOURCE=fsc`, `DATA_GO_KR_SERVICE_KEY=<Decoding 키>`.
-   맥에 MariaDB 가 이미 3306을 쓰고 있으면 `MARIADB_HOST_PORT=3307`.
-   ```bash
-   # 값 만들기 예
-   python3 -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"   # FERNET_KEY
-   openssl rand -hex 16                                                                     # 비밀번호·JWT
-   ```
-   `AIRFLOW_UID` 는 맥에서는 기본값 50000 그대로 둔다.
-3. 기동 (첫 빌드 수 분)
-   ```bash
-   cd docker && docker compose up -d --build
-   docker compose ps          # 모두 healthy 인지
-   ```
-4. 키 확인: `docker compose run --rm --no-deps airflow-scheduler python /opt/kchart/scripts/check_fsc.py`
-5. http://localhost:8080 접속. 아이디 `admin`, 비밀번호는 `config/simple_auth_passwords.json`
-6. `kospi_backfill` 을 Trigger (기본값이면 2020-01-02부터. 2주 단위 기간 조회라 약 180회 호출, 수 분). 끝나면 `kospi_daily` 일시정지 해제
-7. DB 직접 보기: `mariadb -h127.0.0.1 -P${MARIADB_HOST_PORT:-3306} -ukchart -p kchart` (DBeaver 등도 같은 주소)
+   직접 넣을 값: `DATA_GO_KR_SERVICE_KEY`(Decoding 키), Cloudflare 3개(아래 '정적 사이트 배포'), 해설용 `ANTHROPIC_API_KEY`.
+   맥에 MariaDB 가 이미 3306을 쓰고 있으면 `MARIADB_HOST_PORT=3307`. `AIRFLOW_UID` 는 기본값 50000 그대로.
+3. 이미지 빌드(첫 회 수 분): `make build`
+4. **빠른 검증**(Airflow 없이): `make db` → `make check-fsc` → `make validate`
+   결과는 맥 폴더 `out/validation/report.html`. 중간에 끊겨도 다시 실행하면 받은 날짜는 건너뛴다.
+5. **해설 백필**(Claude 크레딧): `make commentary-plan` → `make commentary-submit` → 몇 시간 뒤 `make commentary-collect`
+   (예산 바꾸기 `make commentary-submit BUDGET=60`)
+6. **전체 배치**: `make up` → http://localhost:8080 (아이디 `admin`, 비밀번호 `config/simple_auth_passwords.json`)
+   → `kospi_backfill` Trigger → 끝나면 `kospi_daily` 일시정지 해제. 4번과 같은 MariaDB 를 쓰므로 이미 적재한 날짜는 다시 받지 않는다.
+7. Cloudflare Pages 프로젝트(한 번): `make pages-project`, 확인 `make pages-check`
+8. DB 직접 보기: `mariadb -h127.0.0.1 -P${MARIADB_HOST_PORT:-3306} -ukchart -p kchart` (DBeaver 등도 같은 주소)
+
+`docker compose` 를 직접 쓸 때는 `cd docker && docker compose ...`(`make env` 가 만든 `docker/.env` 링크로 같은 값을 읽음)
+또는 루트에서 `docker compose -f docker/docker-compose.yml --env-file .env ...`.
 
 맥에서 알아둘 것
 - 맥이 잠자기 중이면 14:00 일일 실행이 그 시각에 돌지 않는다. `kospi_daily` 는 다음 실행 때 빠진 거래일을 모두
@@ -135,7 +132,7 @@ see-chart 는 비공개로 두고, Cloudflare 무료 플랜이라 나중에 광�
    - 만든 토큰은 한 번만 보이므로 바로 `.env` 에 넣는다
 3. **Pages 프로젝트 만들기**(둘 중 하나)
    - 대시보드: Workers & Pages › Create › Pages › *Upload assets* › 이름 `see-chart` › 아무 폴더나 한 번 올려 생성
-   - 또는 맥에서: `npx wrangler@4 pages project create see-chart --production-branch=main`
+   - 또는 맥에서: `make pages-project` (컨테이너 안 wrangler 사용, Node 설치 불필요)
 4. `.env`
    ```
    DEPLOY_TARGET=cloudflare
