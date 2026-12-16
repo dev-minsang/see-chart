@@ -7,10 +7,10 @@
 name: kchart
 
 x-airflow-common: &airflow-common
-  build:
-    context: ..
-    dockerfile: docker/airflow/Dockerfile
+  # 이미지는 airflow-init 한 곳에서만 빌드한다. 서비스마다 build 를 두면 같은 태그를 동시에 내보내다
+  # "image already exists" 로 실패한다(Docker Desktop). 나머지는 빌드된 이미지를 그대로 쓴다.
   image: kchart-airflow:latest
+  pull_policy: never
   env_file:
     - ../.env
   environment: &airflow-common-env
@@ -90,6 +90,9 @@ services:
 
   airflow-init:
     <<: *airflow-common
+    build:
+      context: ..
+      dockerfile: docker/airflow/Dockerfile
     entrypoint: /bin/bash
     command:
       - -c
