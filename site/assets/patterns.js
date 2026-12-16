@@ -1,4 +1,4 @@
-import { getJSON, mountChrome, setMeta, fail, esc, dot, sparkline, patternGlyph, regimeMove, PATTERN, STATUS } from './common.js';
+import { getJSON, mountChrome, setMeta, fail, esc, longDate, sparkline, patternGlyph, regimeMove, PATTERN, STATUS } from './common.js';
 
 mountChrome('patterns');
 const app = document.getElementById('app');
@@ -23,55 +23,57 @@ function render(data) {
   const cnt = (k, s) => (P[k] || []).filter((x) => x.status === s && (s === 'FORMING' || x.today)).length;
 
   app.innerHTML = `
-  <div class="page-head">
-    <div class="eyebrow"><span>${dot(data.asof)} 장 마감 기준 · 일봉</span>${data.sample ? '<span class="badge-sample">샘플 데이터</span>' : ''}</div>
-    <h1>패턴 탐색</h1>
-    <p>차트 패턴이 만들어지고 있거나 오늘 완성·무효가 된 종목을 패턴별로 모았습니다.</p>
-  </div>
+  <section class="hero">
+    <div class="date-line"><span>${longDate(data.asof)} · 장 마감 기준</span><span class="tag">목표가 없음 · 형태 감지만</span></div>
+    <h1>차트 패턴 탐색</h1>
+    <p class="lede">패턴이 만들어지고 있거나 오늘 완성·무효가 된 종목을 모았습니다. 완성은 모양이 확정됐다는 뜻일 뿐, 이후 주가 방향을 보장하지 않아요.</p>
+  </section>
   <div class="pcards" role="group" aria-label="패턴 선택">
     ${Object.entries(PATTERN).map(([k, v]) => `
-    <button class="pcard" data-p="${k}" aria-pressed="${k === state.pattern}">
-      <strong>${v.ko}</strong><span class="muted">${v.sub}</span>
+    <button type="button" class="pcard" data-p="${k}" aria-pressed="${k === state.pattern}">
+      <strong>${v.ko}</strong><span class="sub">${v.sub}</span>
       ${patternGlyph(k)}
       <span class="cnt"><span>형성 중 <b>${cnt(k, 'FORMING')}</b></span><span>오늘 완성 <b>${cnt(k, 'CONFIRMED')}</b></span><span>오늘 무효 <b>${cnt(k, 'INVALID')}</b></span></span>
     </button>`).join('')}
   </div>
-  <div class="grid-main">
-    <section class="card" aria-labelledby="pl-h">
-      <div class="card-head"><h2 id="pl-h"></h2>
-        <div class="filters" role="group" aria-label="상태">
-          ${[['', '전체'], ['FORMING', '형성 중'], ['CONFIRMED', '완성'], ['INVALID', '무효']].map(([v, l]) => `<button class="fbtn" data-s="${v}" aria-pressed="${v === state.status}">${l}</button>`).join('')}
-        </div></div>
-      <div class="tbl-wrap"><table class="t">
-        <thead><tr><th>종목</th><th>상태</th><th class="hide-sm">모양</th><th class="r">넥라인까지</th><th class="r">형성 기간</th><th>현재 국면</th></tr></thead>
-        <tbody id="rows"></tbody></table></div>
-    </section>
-    <aside class="side">
-      <section class="card"><h2 id="rule-h"></h2><ul class="rules" id="rules"></ul>
-        <p class="small" style="margin:12px 0 0"><a href="guide.html#patterns">전체 분류 기준 보기</a></p></section>
+  <div class="p-grid">
+    <div>
+      <div class="list-tools" style="margin-top:6px">
+        <h2 id="pl-h"></h2>
+        <div class="seg" role="group" aria-label="상태">
+          ${[['', '전체'], ['FORMING', '형성 중'], ['CONFIRMED', '완성'], ['INVALID', '무효']].map(([v, l]) => `<button type="button" data-s="${v}" aria-pressed="${v === state.status}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="card stock-list">
+        <div class="phead"><span>종목</span><span>상태</span><span>모양</span><span class="r">넥라인까지</span><span class="r">형성 기간</span><span>현재 국면</span></div>
+        <div id="rows"></div>
+      </div>
+    </div>
+    <aside class="side-stack" style="margin-top:6px">
+      <section class="card panel"><h2 id="rule-h"></h2><div class="panel-sub">수치 규칙 · ATR 단위</div><ol class="rules" id="rules"></ol>
+        <p class="small" style="margin:12px 0 0"><a href="guide.html#patterns">전체 판정 기준 보기</a></p></section>
     </aside>
-  </div>
-  <p class="muted small" style="margin-top:16px">패턴의 완성은 모양이 확정됐다는 뜻이며 이후 주가 방향을 보장하지 않습니다. 목표가는 표시하지 않습니다.</p>`;
+  </div>`;
 
   const draw = () => {
     const name = PATTERN[state.pattern].ko;
     let list = P[state.pattern] || [];
     if (state.status) list = list.filter((x) => x.status === state.status);
     list = [...list].sort((a, b) => (b.today - a.today) || a.status.localeCompare(b.status));
-    document.getElementById('pl-h').textContent = `${name} 종목 ${list.length}개`;
+    document.getElementById('pl-h').textContent = `${name} 종목 (${list.length})`;
     document.getElementById('rule-h').textContent = `${name} 판정 기준`;
     document.getElementById('rules').innerHTML = RULES[state.pattern].map((r) => `<li>${r}</li>`).join('');
     document.getElementById('rows').innerHTML = list.length ? list.map((x) => {
       const dist = x.neck_dist_pct == null ? (x.status === 'CONFIRMED' ? '돌파' : '–')
-        : x.status === 'INVALID' ? '무효' : `${x.status === 'CONFIRMED' ? '돌파 ' : ''}${x.neck_dist_pct > 0 ? '+' : ''}${x.neck_dist_pct.toFixed(1)}%`;
-      return `<tr>
-        <td class="nm"><a href="stock.html?t=${x.ticker}">${esc(x.name)}</a><small>${x.ticker}</small></td>
-        <td><span class="st st-${x.status}">${x.today && x.status !== 'FORMING' ? '오늘 ' : ''}${STATUS[x.status]}</span></td>
-        <td class="hide-sm">${sparkline(x.spark, { w: 110, h: 30, color: '#5B3FA8' })}</td>
-        <td class="r num">${dist}</td>
-        <td class="r num">${x.days}일</td>
-        <td class="rg">${regimeMove(x.prev_regime, x.regime)}</td></tr>`;
-    }).join('') : '<tr><td colspan="6" class="empty">해당하는 종목이 없습니다.</td></tr>';
+        : x.status === 'INVALID' ? '무효' : `${x.status === 'CONFIRMED' ? '돌파 ' : ''}${x.neck_dist_pct > 0 ? '+' : '−'}${Math.abs(x.neck_dist_pct).toFixed(1)}%`;
+      return `<a class="prow" href="stock.html?t=${x.ticker}">
+        <span class="c-name s-name">${esc(x.name)}<span class="code">${x.ticker}</span></span>
+        <span class="c-st"><span class="st st-${x.status}">${x.today && x.status !== 'FORMING' ? '오늘 ' : ''}${STATUS[x.status]}</span></span>
+        <span class="c-spark">${sparkline(x.spark, { w: 110, h: 30, v: '--pattern' })}</span>
+        <span class="c-dist r num">${dist}</span>
+        <span class="c-days r num" style="color:var(--ink-2)">${x.days}일</span>
+        <span class="c-badge">${regimeMove(x.prev_regime, x.regime)}</span></a>`;
+    }).join('') : '<div class="empty">해당하는 종목이 없습니다.</div>';
   };
 
   app.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
