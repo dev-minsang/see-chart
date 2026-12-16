@@ -77,10 +77,10 @@ function render(s) {
         </div>
         <div class="chart-box" id="chart"></div>
         <div class="chart-foot">
-          <span class="band-legend" aria-label="배경색과 아래 띠는 그날의 국면">${REGIME_ORDER.map((k) => `<span class="ph-${k}"><i></i>${REGIME[k].ko}</span>`).join('')}</span>
-          <span>배경색·아래 띠는 그날의 국면 · 마우스를 올리면 그날의 값</span>
+          <span class="band-legend" aria-label="아래 띠는 그날의 국면">${REGIME_ORDER.map((k) => `<span class="ph-${k}"><i></i>${REGIME[k].ko}</span>`).join('')}</span>
+          <span>아래 띠는 그날의 국면 · 휠·드래그로 확대·이동</span>
         </div>
-        <p class="src-line" style="margin-top:6px">${sourceText(s.data_source)} · 수정주가 일봉</p>
+        <p class="src-line" style="margin-top:6px">${sourceText(s.data_source)} · 수정주가 일봉 · 차트: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView</a> Lightweight Charts</p>
       </section>
       ${commentary(s)}
     </div>
