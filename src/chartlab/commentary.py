@@ -39,6 +39,10 @@ SENT_MIN, SENT_MAX = 2, 3
 # 지표 이름 속 숫자는 인용 숫자로 세지 않는다 (MA20, 60일선, 52주 신고가, ATR(14) 등)
 _NAME_NUM = re.compile(
     r"(MA|EMA)\s?\d+|(ATR|ADX)\s*\(\s*\d+\s*\)|(ATR|ADX)14|\d+\s*일\s*(이동\s*평균선?|이평선?|선|평균)|52\s*주"
+    # 지표 계산 기간(5·14·20·60·120·250일)은 '60일 추세 기울기'처럼 어떤 말이 붙어도 이름으로 본다
+    r"|(?<![\d.,])(5|14|20|60|120|250)\s*일(?!\s*(?:전|후|동안|연속|째|만에))"
+    # '이격도20', '기울기60'처럼 지표 이름에 붙은 기간
+    r"|(?<=[가-힣A-Za-z])(5|14|20|60|120|250)(?![\d.,])"
 )
 _DATE_ISO = re.compile(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})")
 _DATE_KO = re.compile(r"(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일")
@@ -177,10 +181,26 @@ def _to_float(s: str) -> float:
     return float(s.replace(",", "").replace("−", "-").replace("+", ""))
 
 
-def extract_numbers(text: str):
+def _key_names(d) -> set[str]:
+    """입력 JSON 키 중 숫자가 든 것(기울기60_ATR배, ATR14 등). 모델이 키 이름을 그대로 써도 숫자로 세지 않는다."""
+    out = set()
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if re.search(r"\d", k):
+                out.add(k)
+            out |= _key_names(v)
+    elif isinstance(d, list):
+        for v in d:
+            out |= _key_names(v)
+    return out
+
+
+def extract_numbers(text: str, names: Iterable[str] = ()):
     """(숫자 목록, 날짜 목록, 남은 문자열). 날짜와 지표 이름 속 숫자는 따로 뺀다."""
     dates = []
     t = text
+    for nm in sorted(names, key=len, reverse=True):
+        t = t.replace(nm, " ")
     for m in _DATE_ISO.finditer(t):
         dates.append((int(m[1]), int(m[2]), int(m[3])))
     t = _DATE_ISO.sub(" ", t)
@@ -214,8 +234,9 @@ def verify(out: dict, inp: dict) -> list[str]:
     if re.search(r"\d\s*(만|억|천)\s*원?", title + " " + body):
         errs.append("숫자를 만·억 단위로 바꿔 씀 (입력 표기 그대로 써야 함)")
     nums, dates = allowed_values(inp)
+    names = _key_names(inp)
     for text in (title, body):
-        toks, ds, _ = extract_numbers(text)
+        toks, ds, _ = extract_numbers(text, names)
         for tk in toks:
             if not _num_ok(tk, nums):
                 errs.append(f"입력에 없는 숫자 '{tk}'")
@@ -234,7 +255,10 @@ SYSTEM_PROMPT = """너는 주식 차트의 '현재 국면'을 설명하는 해�
 3. 미래를 말하지 않는다. '매수', '매도', '목표가', '전망', '추천', '기대', '예상', '~할 것' 같은 표현을 쓰지 않는다.
 4. title: 40자 이내 한 줄. 무엇이 바뀌었는지(국면 전환이나 패턴 완성)를 담는다.
 5. body: 2~3문장, 평서문(~습니다). 첫 문장은 무엇이 바뀌었는지, 다음 문장은 그 판단의 근거 지표 1~3개.
-6. 지표 이름은 'MA20', '60일 이동평균', 'ADX', '거래량비'처럼 쓰고, 처음 나오는 어려운 지표는 괄호로 짧게 풀어 쓴다.
+6. JSON 키 이름(밑줄이 든 '기울기60_ATR배' 같은 것)을 글에 그대로 쓰지 않는다. 지표는 이렇게 부른다:
+   MA20·MA60·MA120 → 20일·60일·120일 이동평균, 기울기60_ATR배 → 60일 추세 기울기, 이격도20_ATR배 → 20일선 이격도,
+   ADX14 → ADX(추세 강도), ATR14 → ATR(평균 변동폭), 거래량비 → 거래량비(20일 평균 대비). 풀이 괄호는 처음 한 번만 쓴다.
+   '기울기'와 '이격도' 값 뒤에는 단위로 'ATR 배'를 붙인다.
 7. JSON 객체 {"title": ..., "body": ...} 만 출력한다."""
 
 
