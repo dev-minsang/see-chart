@@ -19,7 +19,7 @@
 ## 코드값
 
 - 국면 `regime`: `UP_STRONG` 대세 상승, `UP_TURN` 상승 전환, `RANGE` 횡보, `DOWN_TURN` 하락 전환, `DOWN_STRONG` 대세 하락, `NA` 데이터 부족
-- 태그 `tag`: `SURGE`, `PLUNGE`, `VOL_SPIKE`, `HIGH_52W`, `LOW_52W`, `BOX_BREAK`, `PULLBACK`, `REBOUND`
+- 태그 `tag`: `SURGE`, `PLUNGE`, `VOL_SPIKE`, `HIGH_52W`, `LOW_52W`, `BOX_BREAK`, `PULLBACK`, `REBOUND`, `GAP_UP`(상승 갭), `GAP_DOWN`(하락 갭) — 갭 두 개는 규칙 v0.2에서 추가
 - 패턴 `pattern`: `DOUBLE_BOTTOM`, `DOUBLE_TOP`, `HEAD_SHOULDERS`, `TRIANGLE`
 - 패턴 상태 `status`: `FORMING`, `CONFIRMED`, `INVALID`
 
