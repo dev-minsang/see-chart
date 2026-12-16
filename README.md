@@ -72,3 +72,28 @@ docker run -d --name kc-maria -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=
   -v $PWD/sql:/docker-entrypoint-initdb.d:ro mariadb:11.8 --collation-server=utf8mb4_unicode_ci
 KCHART_IT=1 MARIADB_PORT=3307 MARIADB_PASSWORD=kcpw pytest   # DB 통합 테스트
 ```
+
+## 국면·이벤트 태그 판정 (`src/kospi_regime`)
+
+분류 정의서 v0.1의 1단 국면 5개와 2단 이벤트 태그 8개를 pandas로 판정한다. DB를 모르는 순수 함수 패키지이고,
+`kchart.classify` 가 `daily_price` 를 읽어 `pipeline.run_one()` 을 부르고 `daily_regime`·`daily_tag` 에 기록한다.
+
+| 모듈 | 내용 |
+|---|---|
+| `config.py` | 임계값 `Rules`, `RULE_VER`. 임계값을 바꾸면 RULE_VER를 올린다 |
+| `indicators.py` | MA20/60/120, ATR14(Wilder), ADX14, 기울기60, 거래량비, 이격도, 신고·신저가 기준선 |
+| `regime.py` | 국면 상태기계 (히스테리시스, 3일 확인, 급등·급락일 즉시 전환). 정의서에 없는 세부 해석은 파일 상단 주석 |
+| `tags.py` | 이벤트 태그 8개 |
+| `pipeline.py` | `run_one(df)`, `run_many(dict)`, `to_tag_rows(res)` |
+| `collect.py` | 검증용 수집: 종목 목록(FDR GitHub 캐시) + 네이버 차트 수정주가. KRX 로그인 불필요 |
+| `validate.py` | 국면 분포·전환 빈도·깜빡임·태그 빈도·민감도 통계와 차트 |
+
+`kchart.collect.naver.load_histories_naver()` 는 pykrx(`ohlcv.load_history`) 대신 네이버 수정주가로 `daily_price` 를 채운다.
+
+검증 리포트 (DB 없이 CSV 캐시로 동작, matplotlib 필요: `pip install -e '.[validation]'`):
+
+```bash
+python scripts/run_validation.py --cache data/prices --out out/validation   # report.html, eye_check_50.csv, sweep.csv
+python scripts/run_validation.py --from-db --out out/validation              # daily_price(수집처 무관)에서 읽기
+python scripts/run_validation.py --synthetic 60 --out out/synthetic          # 네트워크 없이 동작 확인
+```
