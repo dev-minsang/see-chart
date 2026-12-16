@@ -13,6 +13,9 @@ def shock_tags(ind: pd.DataFrame, r: Rules = DEFAULT_RULES) -> pd.DataFrame:
     atr = ind["atr_prev"]
     t["SURGE"] = (ind["chg"] >= r.shock_atr * atr) & (ind["change_pct"] >= r.shock_pct)
     t["PLUNGE"] = (-ind["chg"] >= r.shock_atr * atr) & (ind["change_pct"] <= -r.shock_pct)
+    if r.shock_pct_any is not None:
+        t["SURGE"] |= ind["change_pct"] >= r.shock_pct_any
+        t["PLUNGE"] |= ind["change_pct"] <= -r.shock_pct_any
     return t.fillna(False)
 
 
