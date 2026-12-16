@@ -14,7 +14,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from kospi_regime import collect, pipeline, validate  # noqa: E402
-from kospi_regime.config import DEFAULT_RULES, REGIME_KO, RULE_VER, TAG_KO, V02_CANDIDATE  # noqa: E402
+from kospi_regime.config import DEFAULT_RULES, REGIME_KO, RULE_VER, TAG_KO, V01_RULES  # noqa: E402
 
 SWEEP = {
     "대세 ADX 진입 20/이탈 15": dict(strong_adx_in=20, strong_adx_out=15),
@@ -33,7 +33,7 @@ SWEEP = {
     "v0.2 #4 돌파 관통 0.25 ATR": dict(box_break_atr=0.25),
     "v0.2 #5 눌림목 ADX≥25·깊이≤4 ATR": dict(pullback_adx_min=25.0, pullback_max_depth_atr=4.0),
     "v0.2 #6 갭 0.5 ATR": dict(gap_atr=0.5),
-    "v0.2 후보 전체": {k: v for k, v in V02_CANDIDATE.to_dict().items() if k != "rule_ver"},
+    "v0.1 (비교용)": {k: v for k, v in V01_RULES.to_dict().items() if k != "rule_ver"},
 }
 
 
