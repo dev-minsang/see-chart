@@ -35,8 +35,9 @@ def conditions(ind: pd.DataFrame, r: Rules = DEFAULT_RULES) -> pd.DataFrame:
     s, a = ind["slope60"], ind["adx14"]
     below60 = _run_length((c < ma60).to_numpy())
     above60 = _run_length((c > ma60).to_numpy())
-    below20 = _run_length((c < ma20).to_numpy())
-    above20 = _run_length((c > ma20).to_numpy())
+    exit_ma = ind[f"ma{r.turn_exit_ma}"]
+    below20 = _run_length((c < exit_ma).to_numpy())
+    above20 = _run_length((c > exit_ma).to_numpy())
     k = pd.DataFrame(index=ind.index)
     k["in_us"] = (c > ma60) & (ma60 > ma120) & (s >= r.strong_slope_in) & (a >= r.strong_adx_in)
     if r.strong_ma200:  # MA200 이 아직 없으면(상장 200일 미만) 조건 생략
@@ -54,6 +55,11 @@ def conditions(ind: pd.DataFrame, r: Rules = DEFAULT_RULES) -> pd.DataFrame:
         ll = ind[f"ll{r.high_low_n}"]
         k["in_ds"] &= ll.isna() | (c <= ll / r.strong_52w_pos)
     k["out_ds"] = (above60 >= r.strong_below_ma60_days) | (a < r.strong_adx_out) | (s > -r.strong_slope_out)
+    k["persist_us"] = (c > ma60) & (ma60 > ma120) & (s > 0)
+    k["persist_ds"] = (c < ma60) & (ma60 < ma120) & (s < 0)
+    if r.strong_ma200:
+        k["persist_us"] &= ~ind["ma200"].notna() | ind["ma200_up"]
+        k["persist_ds"] &= ~ind["ma200"].notna() | ind["ma200_down"]
     k["in_ut"] = (c > ma60) & (ma20 > ma60) & (s > 0)
     k["out_ut"] = (below20 >= r.turn_below_ma20_days) | (s <= 0)
     k["in_dt"] = (c < ma60) & (ma20 < ma60) & (s < 0)
@@ -107,9 +113,13 @@ def classify(ind: pd.DataFrame, shock: pd.Series | None = None, r: Rules = DEFAU
         elif state == DOWN_STRONG and not cols["out_ds"][i]:
             desired = state
         elif state == UP_TURN and not cols["out_ut"][i]:
-            desired = UP_STRONG if (cols["in_us"][i] and days_in >= r.turn_to_strong_min_days) else state
+            promote = cols["in_us"][i] and days_in >= r.turn_to_strong_min_days
+            promote |= bool(r.persist_promote_days) and days_in >= (r.persist_promote_days or 0) and cols["persist_us"][i]
+            desired = UP_STRONG if promote else state
         elif state == DOWN_TURN and not cols["out_dt"][i]:
-            desired = DOWN_STRONG if (cols["in_ds"][i] and days_in >= r.turn_to_strong_min_days) else state
+            promote = cols["in_ds"][i] and days_in >= r.turn_to_strong_min_days
+            promote |= bool(r.persist_promote_days) and days_in >= (r.persist_promote_days or 0) and cols["persist_ds"][i]
+            desired = DOWN_STRONG if promote else state
         else:
             desired = pick()
 
