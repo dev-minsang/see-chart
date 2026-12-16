@@ -153,8 +153,22 @@ def cmd_plan(a, conn, client) -> None:
     print(f"\n시험 {p['n']}건 검증 통과 {p['pass']}건. 배치 단가 약 ${p['usd_per_item_batch']:.4f}/건")
     print(f"전체 {len(inputs)}건 예상 ${len(inputs) * p['usd_per_item_batch']:.1f}, "
           f"예산 ${a.budget}로 최근 {min(n_budget, len(inputs))}건 가능")
-    for s in p["samples"][:3]:
+    print_samples(p)
+
+
+def print_samples(p: dict) -> None:
+    """실패한 시험 결과를 먼저 모두, 통과한 것은 1건만 보여 준다."""
+    fails = [s for s in p["samples"] if s["errors"]]
+    oks = [s for s in p["samples"] if not s["errors"]]
+    for s in fails + oks[:1]:
         print("-", s["id"], s["out"].get("title"), "|", s["out"].get("body"), "|", s["errors"] or "OK")
+
+
+def cmd_show(a, conn, client) -> None:
+    st = load_state()
+    if not st.get("pilot"):
+        sys.exit("plan 결과가 없습니다.")
+    print_samples(st["pilot"])
 
 
 def cmd_submit(a, conn, client) -> None:
@@ -231,7 +245,7 @@ def cmd_collect(a, conn, client) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["plan", "submit", "collect"])
+    ap.add_argument("cmd", choices=["plan", "show", "submit", "collect"])
     ap.add_argument("--budget", type=float, default=80.0, help="USD, 배치 요금 기준")
     ap.add_argument("--start", help="기본: 마지막 판정일 3년 전")
     ap.add_argument("--end", help="기본: 마지막 판정일")
@@ -241,7 +255,7 @@ def main() -> None:
     client = anthropic.Anthropic()
     conn = connect()
     try:
-        {"plan": cmd_plan, "submit": cmd_submit, "collect": cmd_collect}[a.cmd](a, conn, client)
+        {"plan": cmd_plan, "show": cmd_show, "submit": cmd_submit, "collect": cmd_collect}[a.cmd](a, conn, client)
     finally:
         conn.close()
 
