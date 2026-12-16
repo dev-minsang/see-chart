@@ -146,3 +146,18 @@ def test_claude_request_shape(monkeypatch):
     c._client = fake
     c.generate("sys", "user")
     assert "fallbacks" not in seen
+
+
+def test_real_opus_outputs_pass(inp):
+    """2026-12-16 실데이터 시험 호출에서 오탐이던 표현들."""
+    inp["지표"]["기울기60_ATR배"] = -1.97
+    body = ("국면이 횡보에서 상승 전환으로 바뀌었습니다. 종가 71,200원은 MA60(60일 이동평균) 67,010원 위에 있고, "
+            "기울기60_ATR배(60일 추세 기울기를 평균 변동폭으로 나눈 값)가 -1.97입니다. 이격도20 1.5 ATR배 수준입니다.")
+    assert verify({"title": "삼성전자 상승 전환", "body": body}, inp) == []
+
+
+def test_period_words_do_not_hide_fake_counts(inp):
+    errs = verify({"title": "삼성전자 상승 전환", "body": "상승 전환입니다. 37일 연속 올랐습니다."}, inp)
+    assert any("37" in e for e in errs)
+    errs = verify({"title": "삼성전자 상승 전환", "body": "상승 전환입니다. 20일 연속 올랐습니다."}, inp)
+    assert any("20" in e for e in errs)
