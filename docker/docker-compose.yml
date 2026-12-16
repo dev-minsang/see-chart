@@ -152,6 +152,26 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
+  # 일회성 작업용(상시 실행 안 함): 맥에 Python·Node 없이 스크립트와 wrangler 를 컨테이너에서 돌린다.
+  #   docker compose run --rm tools python scripts/local_validate.py
+  # 저장소 루트를 /work 로 올려서 결과(out/)가 맥 폴더에 바로 생긴다.
+  tools:
+    <<: *airflow-common
+    profiles: ["tools"]
+    entrypoint: []
+    working_dir: /work
+    command: ["bash"]
+    volumes:
+      - ..:/work
+    environment:
+      <<: *airflow-common-env
+      PYTHONPATH: /work/src
+      KCHART_OUT_DIR: /work/out/batch
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   airflow-meta-db:
   mariadb-data:

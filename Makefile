@@ -1,0 +1,58 @@
+# 맥·VM 공통 단축 명령. 실행은 모두 docker compose 안에서 한다(맥에 Python 패키지·Node 설치 불필요).
+# --env-file: compose 의 ${...} 치환은 기본으로 docker/.env 를 읽으므로 저장소 루트 .env 를 명시
+DC := docker compose -f docker/docker-compose.yml --env-file .env
+RUN := $(DC) --profile tools run --rm tools
+
+.PHONY: env build db up down ps logs shell check-fsc validate validate-report pages-project pages-check \
+        commentary-plan commentary-submit commentary-collect test
+
+env:               ## .env 준비(없으면 복사, 내부 비밀번호 랜덤 생성)
+	python3 scripts/init_env.py
+
+build:             ## 이미지 빌드(Airflow + Node/wrangler + 한글 폰트)
+	$(DC) --profile tools build
+
+db:                ## MariaDB만 기동(빠른 검증용)
+	$(DC) up -d mariadb
+
+up:                ## 전체 배치(Airflow + Postgres + MariaDB) 기동. UI http://localhost:8080
+	$(DC) up -d --build
+
+down:              ## 정지(데이터 유지)
+	$(DC) down
+
+ps:
+	$(DC) ps
+
+logs:
+	$(DC) logs -f --tail=100
+
+shell:             ## 도구 컨테이너 셸
+	$(RUN) bash
+
+check-fsc:         ## 공공데이터포털 키·데이터 범위 확인
+	$(RUN) python scripts/check_fsc.py
+
+validate:          ## 시세 백필 → 수정주가 → 국면 판정 → out/validation/report.html
+	$(RUN) python scripts/local_validate.py
+
+validate-report:   ## 적재는 두고 판정·리포트만 다시
+	$(RUN) python scripts/local_validate.py --skip-load
+
+pages-project:     ## Cloudflare Pages 프로젝트 만들기(한 번만)
+	$(RUN) sh -c 'wrangler pages project create "$${CF_PAGES_PROJECT:-see-chart}" --production-branch="$${CF_PAGES_BRANCH:-main}"'
+
+pages-check:       ## Cloudflare 토큰·프로젝트 확인(토큰은 출력하지 않음)
+	$(RUN) sh -c 'wrangler whoami && wrangler pages project list'
+
+commentary-plan:   ## 과거 해설 백필: 대상 집계 + 시험 5건(비용 거의 없음)
+	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80}
+
+commentary-submit: ## 예산만큼 Message Batches 제출
+	$(RUN) python scripts/commentary_backfill.py submit --budget $${BUDGET:-80}
+
+commentary-collect: ## 끝난 배치 결과를 검증해 DB·JSONL 저장(다시 실행해도 안전)
+	$(RUN) python scripts/commentary_backfill.py collect
+
+test:              ## 단위 테스트
+	$(RUN) python -m pytest -q

@@ -17,9 +17,13 @@
 - naver·pykrx 는 개발·검증용. 공개 데이터에 섞지 않는다.
 
 ## 로컬(맥) 실행
-- 빠른 검증: MariaDB 컨테이너(127.0.0.1:3307) + `.venv` + `scripts/check_fsc.py` → `scripts/local_validate.py` (결과 `out/validation/`)
-- 전체 배치: `cp .env.example .env` 후 값 채우기 → `cd docker && docker compose up -d --build` → UI http://localhost:8080
-  (비밀번호 `config/simple_auth_passwords.json`) → `kospi_backfill` → `kospi_daily` 일시정지 해제
+- 인프라는 모두 docker compose(`docker/docker-compose.yml`). 맥에 venv·Node 를 따로 만들지 않고 루트의 `make` 대상을 쓴다.
+  `make env`(.env 생성·내부 비밀번호 랜덤, docker/.env 링크) → `make build`
+- 빠른 검증: `make db` → `make check-fsc` → `make validate` (결과 `out/validation/`)
+- 해설 백필: `make commentary-plan` → `make commentary-submit` → `make commentary-collect`
+- 전체 배치: `make up` → UI http://localhost:8080 (비밀번호 `config/simple_auth_passwords.json`) → `kospi_backfill` → `kospi_daily` 일시정지 해제
+- 일회성 명령은 `tools` 서비스(profile tools)에서: `make shell`, 또는 `docker compose -f docker/docker-compose.yml --env-file .env --profile tools run --rm tools <명령>`
+- compose 의 `${...}` 치환은 docker/.env 를 읽으므로 루트 .env 를 `--env-file` 로 넘기거나 docker/.env 링크를 둔다.
 - 맥에 MariaDB가 있으면 `MARIADB_HOST_PORT=3307`. 나중에 Oracle ARM VM으로 같은 compose·.env 로 옮긴다(README '로컬 → VM 이전').
 
 ## 지켜야 할 것

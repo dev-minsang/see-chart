@@ -4,12 +4,12 @@ FROM node:22-slim AS node
 FROM apache/airflow:3.4.1-python3.12
 
 USER root
-# mariadb-client: 일일 덤프용, rclone: VM 밖 오브젝트 스토리지로 백업 업로드, git: DEPLOY_TARGET=github 대체 배포용
+# fonts-nanum: 검증 차트 한글, mariadb-client: 일일 덤프용, rclone: VM 밖 오브젝트 스토리지로 백업 업로드, git: DEPLOY_TARGET=github 대체 배포용
 # (apt 저장소에 못 닿는 CI 환경에서는 --build-arg OS_PKGS=0 으로 건너뛸 수 있음)
 ARG OS_PKGS=1
 RUN if [ "$OS_PKGS" = "1" ]; then \
       apt-get update \
-      && apt-get install -y --no-install-recommends mariadb-client rclone git \
+      && apt-get install -y --no-install-recommends mariadb-client rclone git fonts-nanum \
       && apt-get clean && rm -rf /var/lib/apt/lists/*; \
     fi
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

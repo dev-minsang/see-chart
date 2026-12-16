@@ -6,3 +6,4 @@ requests
 sqlalchemy
 pykrx
 google-genai
+matplotlib
