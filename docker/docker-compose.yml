@@ -112,7 +112,7 @@ services:
     <<: *airflow-common
     command: api-server
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${AIRFLOW_HOST_PORT:-8080}:8080"   # 맥에 다른 Airflow 가 8080 을 쓰면 .env 에서 8081 등
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
       interval: 30s
