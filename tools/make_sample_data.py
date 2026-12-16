@@ -26,7 +26,7 @@ KST = timezone(timedelta(hours=9))
 DATA_SOURCE = {"name": "가상 시세(샘플)", "url": None, "note": "실제 시세 아님"}
 
 REGIMES = ["UP_STRONG", "UP_TURN", "RANGE", "DOWN_TURN", "DOWN_STRONG"]
-TAGS = ["SURGE", "PLUNGE", "VOL_SPIKE", "HIGH_52W", "LOW_52W", "BOX_BREAK", "PULLBACK", "REBOUND"]
+TAGS = ["SURGE", "PLUNGE", "VOL_SPIKE", "HIGH_52W", "LOW_52W", "BOX_BREAK", "PULLBACK", "REBOUND", "GAP_UP", "GAP_DOWN"]
 PATTERNS = ["DOUBLE_BOTTOM", "DOUBLE_TOP", "HEAD_SHOULDERS", "TRIANGLE"]
 
 # 가상 종목. 실존 회사와 무관한 이름만 쓴다.
@@ -262,6 +262,10 @@ def tags_on(df: pd.DataFrame, i: int) -> list[str]:
     w20 = df.iloc[max(0, i - 19): i + 1]
     if r.regime in ("DOWN_STRONG", "DOWN_TURN") and r.c - w20.l.min() >= 2 * r.atr and r.c < r.ma60:
         tags.append("REBOUND")
+    if r.o >= p.h + 0.5 * p.atr and r.l > p.h:
+        tags.append("GAP_UP")
+    if r.o <= p.l - 0.5 * p.atr and r.h < p.l:
+        tags.append("GAP_DOWN")
     return tags
 
 
@@ -339,7 +343,8 @@ def build_pattern(idx: int, ser: Series, df: pd.DataFrame) -> dict | None:
 REGIME_KO = {"UP_STRONG": "대세 상승", "UP_TURN": "상승 전환", "RANGE": "횡보", "DOWN_TURN": "하락 전환",
              "DOWN_STRONG": "대세 하락", "NA": "데이터 부족"}
 TAG_KO = {"SURGE": "급등", "PLUNGE": "급락", "VOL_SPIKE": "거래량 폭증", "HIGH_52W": "52주 신고가",
-          "LOW_52W": "52주 신저가", "BOX_BREAK": "박스권 돌파", "PULLBACK": "눌림목", "REBOUND": "기술적 반등"}
+          "LOW_52W": "52주 신저가", "BOX_BREAK": "박스권 돌파", "PULLBACK": "눌림목", "REBOUND": "기술적 반등",
+          "GAP_UP": "상승 갭", "GAP_DOWN": "하락 갭"}
 PATTERN_KO = {"DOUBLE_BOTTOM": "쌍바닥", "DOUBLE_TOP": "쌍봉", "HEAD_SHOULDERS": "헤드앤숄더", "TRIANGLE": "삼각수렴"}
 STATUS_KO = {"FORMING": "형성 중", "CONFIRMED": "완성", "INVALID": "무효"}
 

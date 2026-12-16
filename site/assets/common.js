@@ -14,6 +14,7 @@ export const REGIME_ORDER = ['UP_STRONG', 'UP_TURN', 'RANGE', 'DOWN_TURN', 'DOWN
 export const TAG = {
   SURGE: '급등', PLUNGE: '급락', VOL_SPIKE: '거래량 폭증', HIGH_52W: '52주 신고가', LOW_52W: '52주 신저가',
   BOX_BREAK: '박스권 돌파', PULLBACK: '눌림목', REBOUND: '기술적 반등',
+  GAP_UP: '상승 갭', GAP_DOWN: '하락 갭',
 };
 export const HOT_TAGS = new Set(['SURGE', 'VOL_SPIKE', 'HIGH_52W', 'BOX_BREAK']);
 export const PATTERN = {

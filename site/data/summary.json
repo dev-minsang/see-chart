@@ -2,7 +2,7 @@
  "schema_ver": 1,
  "rule_ver": "v0.1",
  "asof": "2026-12-15",
- "generated_at": "2026-12-15T23:13:09+09:00",
+ "generated_at": "2026-12-16T23:54:37+09:00",
  "sample": true,
  "data_source": {
   "name": "가상 시세(샘플)",
@@ -26,7 +26,9 @@
   "LOW_52W": 2,
   "BOX_BREAK": 0,
   "PULLBACK": 0,
-  "REBOUND": 1
+  "REBOUND": 1,
+  "GAP_UP": 0,
+  "GAP_DOWN": 0
  },
  "pattern_counts": {
   "DOUBLE_BOTTOM": {
