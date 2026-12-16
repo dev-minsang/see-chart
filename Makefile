@@ -3,7 +3,7 @@
 DC := docker compose -f docker/docker-compose.yml --env-file .env
 RUN := $(DC) --profile tools run --rm tools
 
-.PHONY: env build db up down ps logs shell check-fsc validate validate-report pages-project pages-check \
+.PHONY: env build db up down ps logs shell check-fsc validate validate-report pages-project pages-check site-export site-preview deploy deploy-only \
         commentary-plan commentary-submit commentary-collect test
 
 env:               ## .env 준비(없으면 복사, 내부 비밀번호 랜덤 생성)
@@ -44,6 +44,18 @@ pages-project:     ## Cloudflare Pages 프로젝트 만들기(한 번만)
 
 pages-check:       ## Cloudflare 토큰·프로젝트 확인(토큰은 출력하지 않음)
 	$(RUN) sh -c 'wrangler whoami && wrangler pages project list'
+
+site-export:       ## DB → 화면용 실데이터 JSON(out/batch/site/data). 기준일은 마지막 거래일
+	$(RUN) python scripts/publish_site.py export
+
+site-preview:      ## 실데이터로 합친 사이트를 http://localhost:8000 에서 미리보기(Ctrl+C 로 종료)
+	$(DC) --profile tools run --rm -p 127.0.0.1:8000:8000 tools python scripts/publish_site.py preview
+
+deploy:            ## 실데이터 JSON 내보내기 + Cloudflare Pages 배포
+	$(RUN) python scripts/publish_site.py deploy
+
+deploy-only:       ## 내보내기 없이 이미 만든 JSON 그대로 배포
+	$(RUN) python scripts/publish_site.py deploy --skip-export
 
 commentary-plan:   ## 과거 해설 백필: 대상 집계 + 시험 5건(비용 거의 없음)
 	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80}

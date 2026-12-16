@@ -61,6 +61,8 @@ Python 패키지·Node·wrangler 는 이미지 안에 있다. 명령은 저장�
 6. **전체 배치**: `make up` → http://localhost:8080 (아이디 `admin`, 비밀번호 `config/simple_auth_passwords.json`)
    → `kospi_backfill` Trigger → 끝나면 `kospi_daily` 일시정지 해제. 4번과 같은 MariaDB 를 쓰므로 이미 적재한 날짜는 다시 받지 않는다.
 7. Cloudflare Pages 프로젝트(한 번): `make pages-project`, 확인 `make pages-check`
+   **수동 배포**: `make site-export`(실데이터 JSON) → `make site-preview`(http://localhost:8000 확인) → `make deploy`
+   (`make deploy` 는 내보내기까지 같이 한다. 이미 만든 JSON 그대로 올리려면 `make deploy-only`)
 8. DB 직접 보기: `mariadb -h127.0.0.1 -P${MARIADB_HOST_PORT:-3306} -ukchart -p kchart` (DBeaver 등도 같은 주소)
 
 `docker compose` 를 직접 쓸 때는 `cd docker && docker compose ...`(`make env` 가 만든 `docker/.env` 링크로 같은 값을 읽음)
@@ -142,8 +144,9 @@ see-chart 는 비공개로 두고, Cloudflare 무료 플랜이라 나중에 광�
    CF_PAGES_PROJECT=see-chart
    CF_PAGES_BRANCH=main          # 프로젝트의 production 브랜치와 같게
    ```
-   바꾼 뒤 `docker compose up -d` 로 컨테이너를 다시 띄운다(환경변수 반영).
-5. 확인: `kospi_daily`(또는 `kospi_backfill`)의 `publish` 로그에 `https://<해시>.see-chart.pages.dev` 가 찍히고,
+   바꾼 뒤 `make up` 으로 Airflow 컨테이너를 다시 띄운다(환경변수 반영. `make deploy` 는 매번 새로 읽는다).
+5. 수동 배포는 `make deploy`(내보내기+배포), 미리보기는 `make site-preview`.
+   자동 배포 확인: `kospi_daily`(또는 `kospi_backfill`)의 `publish` 로그에 `https://<해시>.see-chart.pages.dev` 가 찍히고,
    본 주소는 `https://see-chart.pages.dev`
 6. **개인 도메인**(선택): 프로젝트 › Custom domains › Set up a custom domain
    - 서브도메인(`chart.example.com`)은 도메인 DNS에 CNAME `see-chart.pages.dev` 만 추가하면 된다
