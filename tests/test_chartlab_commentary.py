@@ -143,7 +143,7 @@ def test_claude_request_shape(monkeypatch):
     c = ClaudeClient(model="claude-opus-5-5")
     c._client = fake
     assert c.generate("sys", "user") == {"title": "t", "body": "b"}
-    assert seen["fallbacks"] == "default" and seen["output_config"]["effort"] == "low"
+    assert seen["fallbacks"] == "default" and seen["output_config"]["effort"] == "medium"
     assert "temperature" not in seen
     seen.clear()
     c = ClaudeClient(model="claude-haiku-5-5")

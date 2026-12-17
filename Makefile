@@ -62,7 +62,7 @@ deploy-only:       ## 내보내기 없이 이미 만든 JSON 그대로 배포
 	$(RUN) python scripts/publish_site.py deploy --skip-export
 
 commentary-plan:   ## 과거 해설 백필: 대상 집계 + 시험 5건(비용 거의 없음)
-	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80}
+	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80} $${START:+--start $$START} $${END:+--end $$END}
 
 commentary-submit: ## 예산만큼 Message Batches 제출
 	$(RUN) python scripts/commentary_backfill.py submit --budget $${BUDGET:-80}
