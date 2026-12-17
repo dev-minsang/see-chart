@@ -56,7 +56,11 @@ function render(s) {
     : [r.since ? `${longMd(r.since)}부터` : '', r.days ? daysText(r.days) : ''].filter(Boolean).join(' ');
   const prevText = prevRun ? `직전 ${REGIME[prevRun.regime]?.ko ?? ''} (${md(prevRun.start)} ~ ${md(prevRun.end)})` : '';
   // 국면이 바뀐 날마다 차트에 직접 붙이는 주석
-  const notes = runs.slice(1).map((x) => ({ d: x.start, regime: x.regime, text: REGIME[x.regime]?.ko ?? '' }));
+  // 5거래일 미만으로 스친 국면은 띠로만 보여 주고 주석은 생략(라벨 겹침 방지). 지금 국면은 항상 표시.
+  const NOTE_MIN_DAYS = 5;
+  const notes = runs.slice(1)
+    .filter((x, i, a) => x.n >= NOTE_MIN_DAYS || i === a.length - 1)
+    .map((x) => ({ d: x.start, regime: x.regime, text: REGIME[x.regime]?.ko ?? '' }));
 
   app.innerHTML = `
   <a class="back-btn" href="index.html">← 오늘의 국면으로</a>

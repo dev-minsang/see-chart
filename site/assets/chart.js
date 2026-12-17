@@ -80,9 +80,13 @@ export class CandleChart {
         out.push({ time: q.d, position: low ? 'belowBar' : 'aboveBar', shape: 'circle', color: col, text: q.label || '', size: 0.8 });
       }
     }
+    // 왼쪽 가장자리 몇 봉 안의 주석은 글자가 잘리므로 화살표만 남긴다
+    const vis = this.chart.timeScale().getVisibleLogicalRange();
+    const edge = vis ? vis.from + 4 : -Infinity;
     for (const n of this.notes) {
-      if (!this.idx.has(n.d)) continue;
-      out.push({ time: n.d, position: 'aboveBar', shape: 'arrowDown', color: cssVar(REGIME[n.regime]?.v || '--ink-3'), text: n.text, size: 0.7 });
+      const i = this.idx.get(n.d);
+      if (i == null) continue;
+      out.push({ time: n.d, position: 'aboveBar', shape: 'arrowDown', color: cssVar(REGIME[n.regime]?.v || '--ink-3'), text: i < edge ? '' : n.text, size: 0.7 });
     }
     return out.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   }
@@ -90,6 +94,13 @@ export class CandleChart {
   drawPatterns() {
     if (!this.patterns.length && !this.notes.length) return;
     this.markers = createSeriesMarkers(this.candle, this.markerData());
+    if (this.notes.length) {
+      let raf = 0;
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => this.markers.setMarkers(this.markerData()));
+      });
+    }
     for (const p of this.patterns) {
       for (const ln of p.lines || []) {
         const neck = ln.name === 'neckline';
