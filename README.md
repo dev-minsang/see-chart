@@ -154,7 +154,16 @@ see-chart 는 비공개로 두고, Cloudflare 무료 플랜이라 나중에 광�
    - HTTPS 인증서는 자동
 
 참고
-- 하루 1회 배포라 무료 한도(월 배포 횟수, 사이트당 파일 수)에 여유가 있다. 종목 JSON이 약 900개다.
+- 하루 1회 배포라 무료 한도(월 배포 횟수, 사이트당 파일 2만 개)에 여유가 있다. 종목 JSON 약 900개 + 종목 HTML 약 900개.
+
+### 검색 노출(SEO)용 정적 페이지
+배포·미리보기 때 사이트를 조립하면서(`kchart.deploy.publish._assemble`) `data/` 를 읽어 아래를 함께 만든다(`src/kchart/export/seo_pages.py`).
+- `/s/{코드}/` 종목별 정적 HTML: 종목별 title·description·canonical, 국면·지표·해설·최근 10거래일 일봉을 본문으로. 대화형 차트는 버튼으로 연결
+- `/s/` 전체 종목 목록(국면별), `/sitemap.xml`, `/robots.txt`
+- 기준 주소는 `.env` 의 `SITE_URL`(비우면 `https://{CF_PAGES_PROJECT}.pages.dev`). 개인 도메인을 연결하면 바꾼다
+- 샘플 데이터(`sample:true`)면 모든 페이지 `noindex`, robots.txt 는 전체 차단, sitemap 없음
+- 고지 페이지는 저장소에 있는 정적 파일: `site/disclaimer.html`(투자 유의 고지), `site/privacy.html`(개인정보처리방침. 공개 전 연락처 기재)
+- 공개 뒤 Google Search Console·네이버 서치어드바이저에 사이트를 등록하고 `sitemap.xml` 을 제출한다
 - 토큰은 환경변수로만 넘기고 명령줄 인자·로그에 남기지 않는다.
 - 대체 수단: `DEPLOY_TARGET=github` 이면 예전처럼 공개 저장소(`PAGES_REPO`)의 `gh-pages` 로 force-push,
   `none` 이면 배포하지 않는다.

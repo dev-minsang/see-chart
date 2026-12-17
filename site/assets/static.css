@@ -1,0 +1,31 @@
+/* 검색용 정적 페이지(/s/{코드}/, /s/, 고지 페이지) 전용. app.css 의 색·카드·배지를 그대로 쓴다. */
+.sp-nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.sp-nav a{color:var(--ink-2);font-weight:600;font-size:14.5px;padding:6px 10px;border-radius:8px}
+.sp-nav a:hover{background:var(--surface-2);text-decoration:none}
+.sp-main{max-width:860px}
+.sp-crumb{font-size:13.5px;color:var(--ink-3);padding:18px 0 6px}
+.sp-crumb a{color:var(--ink-2)}
+.sp-title{padding:6px 0 10px}
+.sp-title h1{font-size:28px;margin-bottom:10px}
+.sp-title p{margin:8px 0;line-height:1.7}
+.sp-code{font-size:.6em;font-weight:600;color:var(--ink-3);letter-spacing:0}
+.sp-lead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;font-weight:700}
+.sp-btn{display:inline-block;background:var(--accent);color:#fff;font-weight:700;padding:9px 16px;border-radius:10px}
+.sp-btn:hover{text-decoration:none;filter:brightness(1.07)}
+.sp-sec{padding:18px 20px;margin-top:14px}
+.sp-sec h2{font-size:18px;display:flex;align-items:center;gap:8px}
+.sp-sec h3{font-size:16px;margin:10px 0 4px}
+.sp-sec p{line-height:1.75;margin:8px 0}
+.sp-note{background:transparent;padding:18px 0}
+.sp-scroll{overflow-x:auto;margin-top:10px}
+.sp-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-table th,.sp-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+.sp-table th{color:var(--ink-3);font-weight:600}
+.sp-table th:first-child,.sp-table td:first-child,.sp-table td:last-child,.sp-table th:last-child{text-align:left}
+.sp-list{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px}
+.sp-list a{display:block;padding:4px 0;color:var(--ink)}
+.sp-doc h2{font-size:19px;margin:26px 0 8px}
+.sp-doc p,.sp-doc li{line-height:1.8}
+.sp-doc table{border-collapse:collapse;width:100%;font-size:14.5px}
+.sp-doc th,.sp-doc td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+@media (max-width:640px){.sp-title h1{font-size:23px}.sp-sec{padding:15px 14px}.sp-nav{margin-left:0}}

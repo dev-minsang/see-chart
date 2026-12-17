@@ -108,7 +108,8 @@ export function mountChrome(active) {
   foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 무광고</div>
     <div id="foot-src"></div>
     <div>과거 일봉을 공개된 규칙으로 분류한 결과이며 투자 권유·예측·추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 쓰고, 투자 판단과 책임은 이용자에게 있습니다.</div>
-    <div id="foot-meta"></div>`;
+    <div id="foot-meta"></div>
+    <div><a href="/s/">전체 종목</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>`;
   document.body.append(foot);
   setupTheme();
   setupSearch();

@@ -32,6 +32,9 @@ def _assemble(site_dir: Path, data_dir: Path, dest: Path) -> None:
     else:
         dest.mkdir(parents=True)
     shutil.copytree(data_dir, dest / "data", dirs_exist_ok=True)
+    # 검색 노출용 정적 페이지(/s/{코드}/, sitemap.xml, robots.txt)는 data/ 로부터 만든다
+    from ..export.seo_pages import build as build_seo_pages
+    build_seo_pages(dest)
 
 
 def _cloudflare(site: Path, as_of: dt.date) -> dict:
