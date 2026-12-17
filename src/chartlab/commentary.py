@@ -297,8 +297,8 @@ class GeminiClient:
     """
     model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"))
     api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
-    rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "10")))  # AI Studio 값보다 낮게
-    max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "500")))  # 하루 상한(RPD보다 작게)
+    rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "4")))  # AI Studio 값보다 낮게(Hydrogen 무료 5)
+    max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "18")))  # 하루 상한(RPD보다 작게, Hydrogen 무료 20)
     temperature: float = 0.3
     _client: object = None
     _last: float = 0.0
@@ -318,7 +318,8 @@ class GeminiClient:
         if wait > 0:
             time.sleep(wait)
         cfg = types.GenerateContentConfig(
-            system_instruction=system, temperature=self.temperature, max_output_tokens=400,
+            system_instruction=system, temperature=self.temperature, max_output_tokens=2048,
+            thinking_config=types.ThinkingConfig(thinking_level="low"),  # 생각 토큰이 출력 한도를 먹어 빈 응답이 나던 문제
             response_mime_type="application/json", response_json_schema=OUTPUT_SCHEMA,
         )
         for attempt in range(4):
@@ -326,7 +327,7 @@ class GeminiClient:
             self.calls += 1
             try:
                 resp = self._c().models.generate_content(model=self.model, contents=user, config=cfg)
-                return json.loads(resp.text)
+                return json.loads(resp.text or "")
             except errors.ClientError as e:
                 if getattr(e, "code", None) == 429:
                     if "per day" in str(e).lower() or "daily" in str(e).lower():
@@ -394,6 +395,8 @@ class OpenRouterClient:
             if r.status_code >= 500:
                 time.sleep(min(60, 5 * 2 ** attempt))
                 continue
+            if r.status_code in (401, 402, 403, 404):  # 키 없음·잘못됨, 무료 모델 내려감: 오늘은 다음 단계로
+                raise QuotaExceeded(f"OpenRouter {r.status_code}: {r.text[:200]}")
             r.raise_for_status()
             data = r.json()
             if "error" in data:
@@ -487,8 +490,9 @@ def make_client() -> LLMClient | None:
     if prov == "claude":
         return ClaudeClient() if has_c else None
     if prov == "gemini":
-        return GeminiClient() if has_g else None
-    chain = ([GeminiClient()] if has_g else []) + ([OpenRouterClient()] if has_o else []) \
+        return GeminiClient(model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").split(",")[0].strip()) if has_g else None
+    gems = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-4-hydrogen,gemini-3.8-flash").split(",") if m.strip()]
+    chain = ([GeminiClient(model=m) for m in gems] if has_g else []) + ([OpenRouterClient()] if has_o else []) \
         + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
