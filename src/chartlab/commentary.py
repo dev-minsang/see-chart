@@ -356,6 +356,11 @@ COMPAT = {
                 "model": "mistral-large-latest", "rpm": 30, "max_calls": 500, "extra": {}},
     "groq": {"url": "https://api.groq.com/openai/v1/chat/completions", "key": "GROQ_API_KEY",
              "model": "openai/gpt-oss-120b", "rpm": 20, "max_calls": 900, "extra": {"reasoning_effort": "low"}},
+    # openai: 유료만(무료 API 없음). GPT-6 Luna $0.10/$0.50, GPT-6.1 Terra $1/$5. 추론 모델이라 temperature 없음, max_completion_tokens
+    "openai": {"url": "https://api.openai.com/v1/chat/completions", "key": "OPENAI_API_KEY",
+               "model": "gpt-6-luna", "rpm": 60, "max_calls": 2000,
+               "extra": {"reasoning_effort": "low"}, "drop": ["temperature", "max_tokens"],
+               "add": {"max_completion_tokens": 2000}},
     "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions", "key": "OPENROUTER_API_KEY",
                    "model": "z-ai/glm-5.3:free", "rpm": 15, "max_calls": 45,
                    "extra": {"reasoning": {"effort": "low", "exclude": True}}},
@@ -404,6 +409,9 @@ class CompatClient:
             "response_format": {"type": "json_object"},
             **c["extra"],
         }
+        for k in c.get("drop", []):
+            body.pop(k, None)
+        body.update(c.get("add", {}))
         headers = {"Authorization": f"Bearer {self.api_key}"}
         for attempt in range(4):
             wait = 60.0 / self.rpm - (time.monotonic() - self._last)
@@ -509,7 +517,7 @@ class FallbackClient:
 
 
 def make_client() -> LLMClient | None:
-    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|mistral|groq|openrouter|auto(기본).
+    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|mistral|groq|openrouter|openai|auto(기본).
 
     auto: Gemini 무료 → Mistral 무료 → Groq 무료 → OpenRouter 무료 → Claude 유료(기본 Haiku). 키가 있는 것만 쓴다.
     둘 다 없으면 None(템플릿만). (2026-12-17 결정: Gemini 무료 + Haiku 유료)
@@ -524,7 +532,7 @@ def make_client() -> LLMClient | None:
         return GeminiClient(model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").split(",")[0].strip()) if has_g else None
     gems = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-4-hydrogen,gemini-3.8-flash").split(",") if m.strip()]
     chain = ([GeminiClient(model=m) for m in gems] if has_g else []) \
-        + [CompatClient(provider=p) for p in ("mistral", "groq", "openrouter") if os.getenv(COMPAT[p]["key"])] \
+        + [CompatClient(provider=p) for p in ("mistral", "groq", "openrouter", "openai") if os.getenv(COMPAT[p]["key"])] \
         + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
