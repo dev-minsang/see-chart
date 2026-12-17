@@ -57,7 +57,7 @@ commentary-submit: ## 예산만큼 Message Batches 제출
 commentary-collect: ## 끝난 배치 결과를 검증해 DB·JSONL 저장(다시 실행해도 안전)
 	$(RUN) python scripts/commentary_backfill.py collect
 
-MODELS ?= z-ai/glm-5.3:free nvidia/nemotron-3-ultra-550b-a55b:free
+MODELS ?= mistral:mistral-large-latest groq:openai/gpt-oss-120b
 compare-models:    ## 백필(Sonnet) 해설과 같은 입력으로 다른 모델 비교. MODELS="..." N=20
 	$(RUN) python scripts/compare_models.py --models $(MODELS) --n $${N:-20}
 

@@ -3,7 +3,7 @@
     python scripts/compare_models.py --models z-ai/glm-5.3:free nvidia/nemotron-3-ultra-550b-a55b:free --n 20
 
 - 입력: out/commentary_backfill/dataset.jsonl (collect 가 만든 것). 국면·이벤트·패턴 종류가 고르게 섞이도록 뽑는다.
-- 모델 이름에 '/' 가 있으면 OpenRouter(OPENROUTER_API_KEY), 'gemini' 로 시작하면 Gemini, 'claude' 로 시작하면 Claude.
+- 모델 이름: 'gemini-...' Gemini, 'claude-...' Claude, 'groq:모델' 'mistral:모델' 'openrouter:모델'(접두어 없고 '/' 있으면 OpenRouter).
 - 비교 기준은 '첫 시도 검증 통과율'. 재시도 없이 한 번씩만 불러서 무료 한도(OpenRouter 하루 50회)를 아낀다.
 - 결과: out/model_compare/{날짜시각}/results.jsonl, report.md (같은 입력의 Sonnet 문장과 나란히)
 """
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from chartlab.commentary import (  # noqa: E402
-    SYSTEM_PROMPT, ClaudeClient, GeminiClient, OpenRouterClient, QuotaExceeded, user_prompt, verify,
+    COMPAT, SYSTEM_PROMPT, ClaudeClient, CompatClient, GeminiClient, QuotaExceeded, user_prompt, verify,
 )
 
 DATASET = ROOT / "out" / "commentary_backfill" / "dataset.jsonl"
@@ -33,7 +33,10 @@ def client_for(model: str):
         return GeminiClient(model=model)
     if model.startswith("claude"):
         return ClaudeClient(model=model)
-    return OpenRouterClient(model=model)
+    prov, _, name = model.partition(":")
+    if prov in COMPAT:  # groq:openai/gpt-oss-120b, mistral:mistral-large-latest, openrouter:z-ai/glm-5.3:free
+        return CompatClient(provider=prov, model=name or None)
+    return CompatClient(provider="openrouter", model=model)
 
 
 def kind(inp: dict) -> str:
