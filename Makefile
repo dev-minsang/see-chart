@@ -4,7 +4,7 @@ DC := docker compose -f docker/docker-compose.yml --env-file .env
 RUN := $(DC) --profile tools run --rm tools
 
 .PHONY: env build db up down ps logs shell check-fsc validate validate-report pages-project pages-check \
-        commentary-plan commentary-submit commentary-collect test
+        commentary-plan commentary-submit commentary-collect compare-models test
 
 env:               ## .env 준비(없으면 복사, 내부 비밀번호 랜덤 생성)
 	python3 scripts/init_env.py
@@ -53,6 +53,10 @@ commentary-submit: ## 예산만큼 Message Batches 제출
 
 commentary-collect: ## 끝난 배치 결과를 검증해 DB·JSONL 저장(다시 실행해도 안전)
 	$(RUN) python scripts/commentary_backfill.py collect
+
+MODELS ?= z-ai/glm-5.3:free nvidia/nemotron-3-ultra-550b-a55b:free
+compare-models:    ## 백필(Sonnet) 해설과 같은 입력으로 다른 모델 비교. MODELS="..." N=20
+	$(RUN) python scripts/compare_models.py --models $(MODELS) --n $${N:-20}
 
 test:              ## 단위 테스트
 	$(RUN) python -m pytest -q

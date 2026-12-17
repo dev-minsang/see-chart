@@ -342,6 +342,67 @@ class GeminiClient:
 
 
 @dataclass
+class OpenRouterClient:
+    """OpenRouter(OpenAI 호환 REST). 무료 모델은 이름 끝이 ':free'.
+
+    무료 한도: 분당 20회, 하루 50회(크레딧을 $10 이상 산 적 있으면 1,000회). 한도는 계정 단위라 모델끼리 나눠 쓴다.
+    무료 모델은 예고 없이 빠질 수 있고, 일부 제공사는 입력을 학습에 쓴다(공개 시세 지표뿐이라 문제 없음).
+    """
+    model: str = field(default_factory=lambda: os.getenv("OPENROUTER_MODEL", "z-ai/glm-5.3:free"))
+    api_key: str | None = field(default_factory=lambda: os.getenv("OPENROUTER_API_KEY"))
+    rpm: int = field(default_factory=lambda: int(os.getenv("OPENROUTER_RPM", "15")))
+    max_calls: int = field(default_factory=lambda: int(os.getenv("OPENROUTER_MAX_CALLS", "45")))
+    url: str = "https://openrouter.ai/api/v1/chat/completions"
+    _last: float = 0.0
+    calls: int = 0
+
+    @staticmethod
+    def _parse(text: str) -> dict:
+        t = (text or "").strip()
+        m = re.search(r"\{.*\}", t, re.S)  # 코드 블록·앞뒤 설명이 붙어도 JSON 부분만
+        try:
+            return json.loads(m.group(0)) if m else {}
+        except json.JSONDecodeError:
+            return {}
+
+    def generate(self, system: str, user: str) -> dict:
+        import requests
+        if self.calls >= self.max_calls:
+            raise QuotaExceeded("배치 호출 상한 도달")
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system + "\n\n출력은 {\"title\": ..., \"body\": ...} JSON 하나만."},
+                         {"role": "user", "content": user}],
+            "max_tokens": 1500, "temperature": 0.3,
+            "response_format": {"type": "json_object"},
+            "reasoning": {"effort": "low", "exclude": True},
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}", "X-Title": "see-chart"}
+        for attempt in range(4):
+            wait = 60.0 / self.rpm - (time.monotonic() - self._last)
+            if wait > 0:
+                time.sleep(wait)
+            self._last = time.monotonic()
+            self.calls += 1
+            r = requests.post(self.url, json=body, headers=headers, timeout=120)
+            if r.status_code == 429:
+                msg = r.text.lower()
+                if "per-day" in msg or "per day" in msg or r.headers.get("X-RateLimit-Remaining") == "0":
+                    raise QuotaExceeded(r.text[:200])
+                time.sleep(min(60, 5 * 2 ** attempt))
+                continue
+            if r.status_code >= 500:
+                time.sleep(min(60, 5 * 2 ** attempt))
+                continue
+            r.raise_for_status()
+            data = r.json()
+            if "error" in data:
+                raise RuntimeError(str(data["error"])[:200])
+            return self._parse(data["choices"][0]["message"].get("content") or "")
+        raise RuntimeError("OpenRouter 호출 재시도 초과")
+
+
+@dataclass
 class ClaudeClient:
     """Anthropic SDK. Claude Console(platform.claude.com) API 키가 필요하다.
 
@@ -413,18 +474,22 @@ class FallbackClient:
 
 
 def make_client() -> LLMClient | None:
-    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|auto(기본).
+    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|openrouter|auto(기본).
 
-    auto: GEMINI_API_KEY 가 있으면 Gemini 무료 구간 먼저, 한도를 넘으면 ANTHROPIC_API_KEY 의 Claude(기본 Haiku)로.
+    auto: Gemini 무료 → OpenRouter 무료(OPENROUTER_API_KEY) → Claude 유료(기본 Haiku) 순서. 키가 있는 것만 쓴다.
     둘 다 없으면 None(템플릿만). (2026-12-17 결정: Gemini 무료 + Haiku 유료)
     """
     prov = os.getenv("LLM_PROVIDER", "auto").lower()
     has_c, has_g = bool(os.getenv("ANTHROPIC_API_KEY")), bool(os.getenv("GEMINI_API_KEY"))
+    has_o = bool(os.getenv("OPENROUTER_API_KEY"))
+    if prov == "openrouter":
+        return OpenRouterClient() if has_o else None
     if prov == "claude":
         return ClaudeClient() if has_c else None
     if prov == "gemini":
         return GeminiClient() if has_g else None
-    chain = ([GeminiClient()] if has_g else []) + ([ClaudeClient()] if has_c else [])
+    chain = ([GeminiClient()] if has_g else []) + ([OpenRouterClient()] if has_o else []) \
+        + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
     return chain[0] if len(chain) == 1 else FallbackClient(chain)
