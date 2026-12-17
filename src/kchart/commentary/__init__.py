@@ -3,7 +3,7 @@
 결과는 daily_commentary(trade_date, ticker) 에 upsert. 환경변수(.env):
 LLM_PROVIDER(auto|claude|gemini), ANTHROPIC_API_KEY, LLM_CLAUDE_MODEL, LLM_CLAUDE_EFFORT, LLM_CLAUDE_MAX_CALLS,
 GEMINI_API_KEY, GEMINI_MODEL, GEMINI_RPM, GEMINI_MAX_CALLS
-auto 는 Claude 먼저, 한도·크레딧 초과면 Gemini. 키가 하나도 없으면 템플릿 문장만 쓴다(source='template').
+auto 는 Gemini 무료 먼저, 한도 초과면 Claude(Haiku). 키가 하나도 없으면 템플릿 문장만 쓴다(source='template').
 
 규칙(정의서 v0.1)
 - 대상: 전 거래일 대비 국면이 바뀐 종목 + 그날 완성된 패턴.

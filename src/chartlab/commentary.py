@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import json
 import os
 import re
 import time
 from dataclasses import dataclass, field
 from typing import Iterable, Protocol
+
+log = logging.getLogger(__name__)
 
 REGIME_KO = {
     "UP_STRONG": "대세 상승", "UP_TURN": "상승 전환", "RANGE": "횡보",
@@ -295,10 +298,10 @@ class GeminiClient:
 
     무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있다. 여기 넣는 값은 공개 시세 지표뿐이라 문제 없다.
     """
-    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
+    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"))
     api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
-    rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "10")))  # AI Studio 값보다 낮게
-    max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "500")))  # 하루 상한(RPD보다 작게)
+    rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "4")))  # AI Studio 값보다 낮게(Hydrogen 무료 5)
+    max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "18")))  # 하루 상한(RPD보다 작게, Hydrogen 무료 20)
     temperature: float = 0.3
     _client: object = None
     _last: float = 0.0
@@ -318,7 +321,8 @@ class GeminiClient:
         if wait > 0:
             time.sleep(wait)
         cfg = types.GenerateContentConfig(
-            system_instruction=system, temperature=self.temperature, max_output_tokens=400,
+            system_instruction=system, temperature=self.temperature, max_output_tokens=2048,
+            thinking_config=types.ThinkingConfig(thinking_level="low"),  # 생각 토큰이 출력 한도를 먹어 빈 응답이 나던 문제
             response_mime_type="application/json", response_json_schema=OUTPUT_SCHEMA,
         )
         for attempt in range(4):
@@ -326,12 +330,14 @@ class GeminiClient:
             self.calls += 1
             try:
                 resp = self._c().models.generate_content(model=self.model, contents=user, config=cfg)
-                return json.loads(resp.text)
+                return json.loads(resp.text or "")
             except errors.ClientError as e:
                 if getattr(e, "code", None) == 429:
                     if "per day" in str(e).lower() or "daily" in str(e).lower():
                         raise QuotaExceeded(str(e)) from e
-                    time.sleep(min(60, 5 * 2 ** attempt))
+                    w = min(60, 15 * 2 ** attempt)
+                    log.warning("%s 분당 한도, %d초 대기", self.model, w)
+                    time.sleep(w)
                     continue
                 raise
             except errors.ServerError:
@@ -341,17 +347,115 @@ class GeminiClient:
         raise RuntimeError("Gemini 호출 재시도 초과")
 
 
+# OpenAI 호환 무료 경로. (2026-12-17 결정, 성능·한도 기준: Gemini → Mistral → Groq → OpenRouter → Claude Haiku)
+#  - mistral: Mistral Large 무료(Experiment) 등급. 초당 1회·월 약 10억 토큰, 전화 인증 1회. 입력 학습 기본 사용(콘솔에서 끌 수 있음)
+#  - groq: gpt-oss-120b 무료. 분당 30회·하루 1,000회·모델별 하루 20만 토큰. 매우 빠름
+#  - openrouter: ':free' 모델. 분당 20회·하루 50회(크레딧 $10 구매 이력 있으면 1,000회). 목록이 자주 바뀜
+COMPAT = {
+    "mistral": {"url": "https://api.mistral.ai/v1/chat/completions", "key": "MISTRAL_API_KEY",
+                "model": "mistral-large-latest", "rpm": 30, "max_calls": 500, "extra": {}},
+    "groq": {"url": "https://api.groq.com/openai/v1/chat/completions", "key": "GROQ_API_KEY",
+             "model": "openai/gpt-oss-120b", "rpm": 20, "max_calls": 900, "extra": {"reasoning_effort": "low"}},
+    # openai: 유료만(무료 API 없음). GPT-6 Luna $0.10/$0.50, GPT-6.1 Terra $1/$5. 추론 모델이라 temperature 없음, max_completion_tokens
+    "openai": {"url": "https://api.openai.com/v1/chat/completions", "key": "OPENAI_API_KEY",
+               "model": "gpt-6-luna", "rpm": 60, "max_calls": 2000,
+               "extra": {"reasoning_effort": "low"}, "drop": ["temperature", "max_tokens"],
+               "add": {"max_completion_tokens": 2000}},
+    "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions", "key": "OPENROUTER_API_KEY",
+                   "model": "z-ai/glm-5.3:free", "rpm": 15, "max_calls": 45,
+                   "extra": {"reasoning": {"effort": "low", "exclude": True}}},
+}
+
+
+@dataclass
+class CompatClient:
+    """OpenAI 호환 REST(Mistral·Groq·OpenRouter). 환경변수 {PROVIDER}_API_KEY, {PROVIDER}_MODEL, {PROVIDER}_RPM, {PROVIDER}_MAX_CALLS."""
+    provider: str = "openrouter"
+    model: str | None = None
+    api_key: str | None = None
+    rpm: int | None = None
+    max_calls: int | None = None
+    _last: float = 0.0
+    calls: int = 0
+
+    def __post_init__(self):
+        c, P = COMPAT[self.provider], self.provider.upper()
+        self.model = self.model or os.getenv(f"{P}_MODEL", c["model"])
+        self.api_key = self.api_key or os.getenv(c["key"])
+        self.rpm = self.rpm or int(os.getenv(f"{P}_RPM", c["rpm"]))
+        self.max_calls = self.max_calls or int(os.getenv(f"{P}_MAX_CALLS", c["max_calls"]))
+
+    @staticmethod
+    def _parse(text: str) -> dict:
+        t = (text or "").strip()
+        m = re.search(r"\{.*\}", t, re.S)  # 코드 블록·앞뒤 설명이 붙어도 JSON 부분만
+        try:
+            return json.loads(m.group(0)) if m else {}
+        except json.JSONDecodeError:
+            return {}
+
+    def generate(self, system: str, user: str) -> dict:
+        import requests
+        c = COMPAT[self.provider]
+        if not self.api_key:
+            raise QuotaExceeded(f"{c['key']} 없음")
+        if self.calls >= self.max_calls:
+            raise QuotaExceeded("배치 호출 상한 도달")
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system + "\n\n출력은 {\"title\": ..., \"body\": ...} JSON 하나만."},
+                         {"role": "user", "content": user}],
+            "max_tokens": 1500, "temperature": 0.3,
+            "response_format": {"type": "json_object"},
+            **c["extra"],
+        }
+        for k in c.get("drop", []):
+            body.pop(k, None)
+        body.update(c.get("add", {}))
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        for attempt in range(4):
+            wait = 60.0 / self.rpm - (time.monotonic() - self._last)
+            if wait > 0:
+                time.sleep(wait)
+            self._last = time.monotonic()
+            self.calls += 1
+            r = requests.post(c["url"], json=body, headers=headers, timeout=120)
+            if r.status_code == 429:
+                msg = r.text.lower()
+                if any(k in msg for k in ("per-day", "per day", "tokens per day", "(tpd)", "(rpd)", "monthly")):
+                    raise QuotaExceeded(r.text[:200])
+                w = min(60, 5 * 2 ** attempt)
+                log.warning("%s 분당 한도, %d초 대기", self.model, w)
+                time.sleep(w)
+                continue
+            if r.status_code >= 500:
+                time.sleep(min(60, 5 * 2 ** attempt))
+                continue
+            if r.status_code in (401, 402, 403, 404):  # 키 없음·잘못됨, 모델 내려감: 오늘은 다음 단계로
+                raise QuotaExceeded(f"{self.provider} {r.status_code}: {r.text[:200]}")
+            r.raise_for_status()
+            data = r.json()
+            if "error" in data:
+                raise RuntimeError(str(data["error"])[:200])
+            return self._parse(data["choices"][0]["message"].get("content") or "")
+        raise RuntimeError(f"{self.provider} 호출 재시도 초과")
+
+
+def OpenRouterClient(**kw) -> CompatClient:  # noqa: N802 (이전 이름 호환)
+    return CompatClient(provider="openrouter", **kw)
+
+
 @dataclass
 class ClaudeClient:
     """Anthropic SDK. Claude Console(platform.claude.com) API 키가 필요하다.
 
     Claude Max 구독에 딸린 월 $100 API 크레딧은 Console 조직에 연결해야 들어오고, 매 결제 주기 끝에 소멸(이월 없음).
-    기본 claude-opus-5-5 (입력 $4 / 출력 $20 per 1M), effort low. 하루 40회 기준 월 $15~20 정도.
+    기본 claude-haiku-5-5 (입력 $0.1 / 출력 $0.5 per 1M), effort low. Gemini 무료 한도를 넘을 때만 쓰여 월 $1 미만.
     더 아끼려면 LLM_CLAUDE_MODEL=claude-sonnet-5-5 ($2/$10) 또는 claude-haiku-5-5 ($0.10/$0.50).
     JSON 스키마 출력(structured outputs). temperature 는 최신 API에서 받지 않으므로 보내지 않는다.
     Opus·Sonnet 5.5 는 안전 분류기 거절 시 서버 측 대체 모델로 다시 돌리는 fallbacks 를 켠다(Haiku 는 미지원).
     """
-    model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-opus-5-5"))
+    model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-haiku-5-5"))
     max_calls: int = field(default_factory=lambda: int(os.getenv("LLM_CLAUDE_MAX_CALLS", "500")))
     effort: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_EFFORT", "low"))
     _client: object = None
@@ -413,17 +517,23 @@ class FallbackClient:
 
 
 def make_client() -> LLMClient | None:
-    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|auto(기본).
+    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|mistral|groq|openrouter|openai|auto(기본).
 
-    auto: ANTHROPIC_API_KEY 가 있으면 Claude 먼저, GEMINI_API_KEY 가 있으면 그다음(또는 단독). 둘 다 없으면 None(템플릿만).
+    auto: Gemini 무료 → Mistral 무료 → Groq 무료 → OpenRouter 무료 → Claude 유료(기본 Haiku). 키가 있는 것만 쓴다.
+    둘 다 없으면 None(템플릿만). (2026-12-17 결정: Gemini 무료 + Haiku 유료)
     """
     prov = os.getenv("LLM_PROVIDER", "auto").lower()
     has_c, has_g = bool(os.getenv("ANTHROPIC_API_KEY")), bool(os.getenv("GEMINI_API_KEY"))
+    if prov in COMPAT:
+        return CompatClient(provider=prov) if os.getenv(COMPAT[prov]["key"]) else None
     if prov == "claude":
         return ClaudeClient() if has_c else None
     if prov == "gemini":
-        return GeminiClient() if has_g else None
-    chain = ([ClaudeClient()] if has_c else []) + ([GeminiClient()] if has_g else [])
+        return GeminiClient(model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").split(",")[0].strip()) if has_g else None
+    gems = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-4-hydrogen,gemini-3.8-flash").split(",") if m.strip()]
+    chain = ([GeminiClient(model=m) for m in gems] if has_g else []) \
+        + [CompatClient(provider=p) for p in ("mistral", "groq", "openrouter", "openai") if os.getenv(COMPAT[p]["key"])] \
+        + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
     return chain[0] if len(chain) == 1 else FallbackClient(chain)

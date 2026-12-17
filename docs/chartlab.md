@@ -70,11 +70,11 @@ c = generate_commentary(inp, GeminiClient())        # GEMINI_API_KEY, GEMINI_MOD
 
 ### LLM 선택 (2026-12 기준)
 
-`LLM_PROVIDER=auto`(기본): `ANTHROPIC_API_KEY`가 있으면 Claude 먼저, 한도·크레딧 초과(`QuotaExceeded`)면 그날 남은 호출은 Gemini, 키가 없으면 템플릿.
+**운영 모델(2026-12-17 사용자 결정): Claude Haiku 5.5 한 모델만**(`LLM_PROVIDER=claude`, `LLM_CLAUDE_MODEL=claude-haiku-5-5`, effort low). 품질 통일을 위해 다른 모델로 넘어가지 않고, 한도·장애 시 템플릿 문장. 월 약 700건 × 건당 약 $0.0003 ≈ 월 $0.2. 근거: 지능 지수 v5에서 하루 31건을 혼자 소화할 수 있는 후보 중 Haiku(36)가 같은 가격의 GPT-6 Luna(28), 무료 Mistral Large 4(26)·Groq 모델보다 높음. Gemini 무료는 모델당 하루 약 20회라 단독 불가. `LLM_PROVIDER=auto`는 Gemini → Mistral → Groq → OpenRouter → OpenAI → Claude 순서로 키가 있는 것을 차례로 쓰는 대체 모드(지금은 안 씀). 2023-12~2026-12 과거 해설은 Sonnet 5.5 배치로 만들었고, 그 결과(`dataset.jsonl`)를 모델 비교 기준으로 씁니다.
 
-- **Claude (기본 `claude-opus-5-5`, effort low)**: Claude Max 구독에 딸린 월 $100 API 크레딧을 씁니다. claude.ai 설정 > 결제에서 Console 조직을 연결해야 들어오고, 결제 주기 끝에 소멸합니다(이월 없음). 하루 40회 기준 월 $15~20 예상. 해설 전용 워크스페이스에 지출 한도를 걸어 두세요. Opus·Sonnet은 안전 분류기 거절 시 서버 측 대체(`fallbacks="default"`)를 켭니다.
+- **Claude (기본 `claude-haiku-5-5`, effort low)**: Gemini 무료 한도를 넘은 날에만 쓰는 유료 대체. 하루 40회를 전부 Haiku로 해도 월 $0.3 안팎. 해설 전용 워크스페이스에 지출 한도를 걸어 두세요. Opus·Sonnet은 안전 분류기 거절 시 서버 측 대체(`fallbacks="default"`)를 켭니다.
   더 아끼려면 `LLM_CLAUDE_MODEL=claude-sonnet-5-5`(월 $5~8) 또는 `claude-haiku-5-5`(월 $0.3).
-- **Gemini (기본 `gemini-3.8-flash`)**: 무료 구간이 있는 모델 중 종합 지능 지수가 가장 높음(low 52). 모델별 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 확인. Google AI Plus 구독은 API 크레딧 대상이 아닙니다. 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다(넣는 값은 공개 시세 지표뿐).
+- **Gemini (기본 `gemini-4-hydrogen`)**: 무료 구간이 있는 모델 중 종합 지능 지수가 가장 높음(low 52). 모델별 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 확인. Google AI Plus 구독은 API 크레딧 대상이 아닙니다. 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다(넣는 값은 공개 시세 지표뿐).
 - 환경변수 이름은 Claude Code 자체 변수(`CLAUDE_EFFORT` 등)와 겹치지 않게 `LLM_CLAUDE_*`를 씁니다.
 
 ## 남은 일

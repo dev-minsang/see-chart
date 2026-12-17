@@ -1,3 +1,4 @@
+import os
 import pytest
 
 from chartlab.commentary import (
@@ -97,14 +98,17 @@ def test_select_and_skip(inp):
 
 def test_make_client_selection(monkeypatch):
     from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, make_client
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER"):
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL", "OPENROUTER_API_KEY",
+              "GROQ_API_KEY", "MISTRAL_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert make_client() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     assert isinstance(make_client(), ClaudeClient)
     monkeypatch.setenv("GEMINI_API_KEY", "y")
     c = make_client()
-    assert isinstance(c, FallbackClient) and isinstance(c.clients[1], GeminiClient)
+    assert isinstance(c, FallbackClient) and [type(x) for x in c.clients] == [GeminiClient, GeminiClient, ClaudeClient]
+    assert [x.model for x in c.clients[:2]] == ["gemini-4-hydrogen", "gemini-3.8-flash"]
+    assert c.clients[-1].model == "claude-haiku-5-5" or os.getenv("LLM_CLAUDE_MODEL")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     assert isinstance(make_client(), GeminiClient)
 
@@ -170,3 +174,51 @@ def test_regime_entry_wording_allowed_but_trade_entry_banned():
     assert not [e for e in verify(ok, inp) if "금지" in e]
     bad = {"title": "가 진입 구간", "body": "가는 2026-12-15 진입 시점으로 보입니다. 종가는 6920원입니다."}
     assert any("진입" in e for e in verify(bad, inp))
+
+
+def test_compat_parse_and_chain(monkeypatch):
+    from chartlab.commentary import ClaudeClient, CompatClient, GeminiClient, make_client
+    assert CompatClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
+    assert CompatClient._parse("no json") == {}
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY",
+              "OPENAI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "q")
+    c = make_client()
+    assert isinstance(c, CompatClient) and c.provider == "groq" and c.model == "openai/gpt-oss-120b"
+    for k in ("GEMINI_API_KEY", "MISTRAL_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.setenv(k, "x")
+    c = make_client()
+    assert [getattr(x, "provider", type(x).__name__) for x in c.clients] == [
+        "GeminiClient", "GeminiClient", "mistral", "groq", "openrouter", "ClaudeClient"]
+
+
+def test_compat_missing_key_skips(monkeypatch):
+    from chartlab.commentary import CompatClient, QuotaExceeded
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    import pytest
+    with pytest.raises(QuotaExceeded):
+        CompatClient(provider="mistral").generate("s", "u")
+
+
+def test_openai_body(monkeypatch):
+    import chartlab.commentary as cm
+    sent = {}
+
+    class R:
+        status_code = 200
+        headers = {}
+        text = ""
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"title": "t", "body": "b"}'}}]}
+
+    import requests
+    monkeypatch.setattr(requests, "post", lambda url, json, headers, timeout: sent.update(json) or R())
+    c = cm.CompatClient(provider="openai", api_key="k", rpm=6000)
+    assert c.generate("s", "u") == {"title": "t", "body": "b"}
+    assert "temperature" not in sent and "max_tokens" not in sent and sent["max_completion_tokens"] == 2000
+    assert sent["model"] == "gpt-6-luna" and sent["reasoning_effort"] == "low"
