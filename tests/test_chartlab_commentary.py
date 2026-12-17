@@ -99,7 +99,7 @@ def test_select_and_skip(inp):
 def test_make_client_selection(monkeypatch):
     from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, make_client
     for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL", "OPENROUTER_API_KEY",
-              "GROQ_API_KEY", "MISTRAL_API_KEY"):
+              "GROQ_API_KEY", "MISTRAL_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert make_client() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
@@ -181,7 +181,7 @@ def test_compat_parse_and_chain(monkeypatch):
     assert CompatClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
     assert CompatClient._parse("no json") == {}
     for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY",
-              "LLM_PROVIDER", "GEMINI_MODEL"):
+              "OPENAI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GROQ_API_KEY", "q")
     c = make_client()
@@ -199,3 +199,26 @@ def test_compat_missing_key_skips(monkeypatch):
     import pytest
     with pytest.raises(QuotaExceeded):
         CompatClient(provider="mistral").generate("s", "u")
+
+
+def test_openai_body(monkeypatch):
+    import chartlab.commentary as cm
+    sent = {}
+
+    class R:
+        status_code = 200
+        headers = {}
+        text = ""
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"title": "t", "body": "b"}'}}]}
+
+    import requests
+    monkeypatch.setattr(requests, "post", lambda url, json, headers, timeout: sent.update(json) or R())
+    c = cm.CompatClient(provider="openai", api_key="k", rpm=6000)
+    assert c.generate("s", "u") == {"title": "t", "body": "b"}
+    assert "temperature" not in sent and "max_tokens" not in sent and sent["max_completion_tokens"] == 2000
+    assert sent["model"] == "gpt-6-luna" and sent["reasoning_effort"] == "low"
