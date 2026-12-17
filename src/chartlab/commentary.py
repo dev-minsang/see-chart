@@ -295,7 +295,7 @@ class GeminiClient:
 
     무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있다. 여기 넣는 값은 공개 시세 지표뿐이라 문제 없다.
     """
-    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
+    model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"))
     api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
     rpm: int = field(default_factory=lambda: int(os.getenv("GEMINI_RPM", "10")))  # AI Studio 값보다 낮게
     max_calls: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CALLS", "500")))  # 하루 상한(RPD보다 작게)
