@@ -63,6 +63,8 @@ def sample(rows: list[dict], n: int, seed: int) -> list[dict]:
 
 
 def main() -> None:
+    import logging
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(message)s")
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", required=True)
     ap.add_argument("--n", type=int, default=20)
@@ -78,6 +80,7 @@ def main() -> None:
     with (out_dir / "results.jsonl").open("w") as f:
         for m in a.models:
             c = client_for(m)
+            print(f"{m}: 분당 {getattr(c, "rpm", 60)}회 간격으로 호출(20건이면 약 {20 // getattr(c, "rpm", 60) + 1}분)", flush=True)
             res[m] = []
             for i, r in enumerate(picks, 1):
                 t0 = time.monotonic()
@@ -94,7 +97,7 @@ def main() -> None:
                 rec = {"model": m, "id": r["id"], "output": o, "errors": errs, "sec": round(time.monotonic() - t0, 1)}
                 res[m].append(rec)
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                print(f"{m} {i}/{len(picks)} {'OK' if not errs else errs[:2]}")
+                print(f"{m} {i}/{len(picks)} {'OK' if not errs else errs[:2]}", flush=True)
 
     base = {r["id"]: r for r in picks}
     lines = [f"# 해설 모델 비교 ({dt.date.today()})", "",
