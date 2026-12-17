@@ -70,7 +70,7 @@ c = generate_commentary(inp, GeminiClient())        # GEMINI_API_KEY, GEMINI_MOD
 
 ### LLM 선택 (2026-12 기준)
 
-**운영 모델(2026-12-17 사용자 결정): Claude Haiku 5.5 한 모델만**(`LLM_PROVIDER=claude`, `LLM_CLAUDE_MODEL=claude-haiku-5-5`, effort low). 품질 통일을 위해 다른 모델로 넘어가지 않고, 한도·장애 시 템플릿 문장. 월 약 700건 × 건당 약 $0.0003 ≈ 월 $0.2. 근거: 지능 지수 v5에서 하루 31건을 혼자 소화할 수 있는 후보 중 Haiku(36)가 같은 가격의 GPT-6 Luna(28), 무료 Mistral Large 4(26)·Groq 모델보다 높음. Gemini 무료는 모델당 하루 약 20회라 단독 불가. `LLM_PROVIDER=auto`는 Gemini → Mistral → Groq → OpenRouter → OpenAI → Claude 순서로 키가 있는 것을 차례로 쓰는 대체 모드(지금은 안 씀). 2023-12~2026-12 과거 해설은 Sonnet 5.5 배치로 만들었고, 그 결과(`dataset.jsonl`)를 모델 비교 기준으로 씁니다.
+**운영 모델(2026-12-17 사용자 결정): Claude Haiku 5.5 한 모델만**(`LLM_PROVIDER=claude`, `LLM_CLAUDE_MODEL=claude-haiku-5-5`, effort medium). 품질 통일을 위해 다른 모델로 넘어가지 않고, 한도·장애 시 템플릿 문장. 월 약 700건 × 건당 약 $0.0003 ≈ 월 $0.2. 근거: 지능 지수 v5에서 하루 31건을 혼자 소화할 수 있는 후보 중 Haiku(36)가 같은 가격의 GPT-6 Luna(28), 무료 Mistral Large 4(26)·Groq 모델보다 높음. Gemini 무료는 모델당 하루 약 20회라 단독 불가. `LLM_PROVIDER=auto`는 Gemini → Mistral → Groq → OpenRouter → OpenAI → Claude 순서로 키가 있는 것을 차례로 쓰는 대체 모드(지금은 안 씀). 2023-12~2026-12 과거 해설은 Sonnet 5.5 배치로 만들었고, 그 결과(`dataset.jsonl`)를 모델 비교 기준으로 씁니다.
 
 - **Claude (기본 `claude-haiku-5-5`, effort low)**: Gemini 무료 한도를 넘은 날에만 쓰는 유료 대체. 하루 40회를 전부 Haiku로 해도 월 $0.3 안팎. 해설 전용 워크스페이스에 지출 한도를 걸어 두세요. Opus·Sonnet은 안전 분류기 거절 시 서버 측 대체(`fallbacks="default"`)를 켭니다.
   더 아끼려면 `LLM_CLAUDE_MODEL=claude-sonnet-5-5`(월 $5~8) 또는 `claude-haiku-5-5`(월 $0.3).
