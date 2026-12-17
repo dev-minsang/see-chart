@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import json
 import os
 import re
 import time
 from dataclasses import dataclass, field
 from typing import Iterable, Protocol
+
+log = logging.getLogger(__name__)
 
 REGIME_KO = {
     "UP_STRONG": "대세 상승", "UP_TURN": "상승 전환", "RANGE": "횡보",
@@ -332,7 +335,9 @@ class GeminiClient:
                 if getattr(e, "code", None) == 429:
                     if "per day" in str(e).lower() or "daily" in str(e).lower():
                         raise QuotaExceeded(str(e)) from e
-                    time.sleep(min(60, 5 * 2 ** attempt))
+                    w = min(60, 15 * 2 ** attempt)
+                    log.warning("%s 분당 한도, %d초 대기", self.model, w)
+                    time.sleep(w)
                     continue
                 raise
             except errors.ServerError:
@@ -390,6 +395,7 @@ class OpenRouterClient:
                 msg = r.text.lower()
                 if "per-day" in msg or "per day" in msg or r.headers.get("X-RateLimit-Remaining") == "0":
                     raise QuotaExceeded(r.text[:200])
+                log.warning("%s 분당 한도, %d초 대기", self.model, min(60, 5 * 2 ** attempt))
                 time.sleep(min(60, 5 * 2 ** attempt))
                 continue
             if r.status_code >= 500:
