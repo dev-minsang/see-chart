@@ -86,6 +86,12 @@ const ICON_SEARCH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"
 export { ICON_SEARCH };
 const ICON_THEME = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
+// 디자인 버전 전환: v1(site/) → v2(site/v2/) 같은 화면, 같은 쿼리·해시
+function designV2Href() {
+  const page = location.pathname.split('/').pop() || 'index.html';
+  return `v2/${page}${location.search}${location.hash}`;
+}
+
 export function mountChrome(active) {
   const nav = [['index.html', '오늘의 국면', 'home'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
   const head = document.createElement('header');
@@ -108,7 +114,8 @@ export function mountChrome(active) {
   foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 무광고</div>
     <div id="foot-src"></div>
     <div>과거 일봉을 공개된 규칙으로 분류한 결과이며 투자 권유·예측·추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 쓰고, 투자 판단과 책임은 이용자에게 있습니다.</div>
-    <div id="foot-meta"></div>`;
+    <div id="foot-meta"></div>
+    <div>디자인 v1 · <a href="${designV2Href()}">새 디자인 v2 미리보기</a></div>`;
   document.body.append(foot);
   setupTheme();
   setupSearch();

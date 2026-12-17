@@ -1,0 +1,109 @@
+/* see-chart 디자인 v2: v1(site/assets/app.css)의 토큰·컴포넌트를 그대로 가져오고 v2에서 바뀐 부분만 덧씌운다.
+   조합: A안 뼈대 + B안 국면 지도 + C안 차트 직접 라벨·주석 + D안 고밀도 표·기준 시각 + E안 모바일 카드 (2026-12-17 목업) */
+@import url("../../assets/app.css");
+
+[hidden]{display:none!important}
+
+/* ---------- 머리글: 디자인 버전 표시 ---------- */
+.ver-chip{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.ver-chip:hover{text-decoration:none;border-color:var(--accent)}
+
+/* ---------- 홈: 분포 + 국면 숫자를 한 카드로 ---------- */
+.v2-dist{padding:18px 20px 14px}
+.v2-phase-row{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:14px;border-top:1px solid var(--line)}
+.v2-phase{text-align:left;display:grid;grid-template-columns:1fr auto;grid-template-areas:"name name" "count pct";align-items:baseline;gap:2px 8px;padding:12px 14px 4px;border-left:1px solid var(--line);position:relative;min-height:0}
+.v2-phase:first-child{border-left:0;padding-left:4px}
+.v2-phase::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:2px;background:var(--bc);opacity:0;transition:opacity .15s}
+.v2-phase:first-child::after{left:4px}
+.v2-phase:hover::after{opacity:.45}
+.v2-phase[aria-pressed="true"]::after{opacity:1}
+.vp-name{grid-area:name;font-weight:800;font-size:14.5px;color:var(--bc)}
+.vp-count{grid-area:count;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.vp-count small{font-size:12.5px;font-weight:600;color:var(--ink-3);margin-left:2px}
+.vp-pct{grid-area:pct;font-size:13px;font-weight:700;color:var(--ink-3)}
+
+/* ---------- 목록 도구줄 + 기준 시각(D안 신선도 표기) ---------- */
+.v2-tools{align-items:flex-end}
+.v2-title{margin-right:auto;display:grid;gap:2px}
+.v2-title h2{font-size:20px;font-weight:800}
+.fresh{font-size:12.5px;color:var(--ink-3);font-weight:600}
+.fresh::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
+
+/* ---------- D안: 데스크톱 고밀도 표 ---------- */
+.dtable-wrap{overflow-x:auto}
+.dtable{width:100%;border-collapse:collapse;font-size:14px}
+.dtable th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--ink-3);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dtable th button{font:inherit;color:inherit;letter-spacing:inherit}
+.dtable th button:hover,.dtable th[aria-sort] button{color:var(--ink)}
+.dtable td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dtable tbody tr{cursor:pointer;transition:background .12s}
+.dtable tbody tr:last-child td{border-bottom:0}
+.dtable tbody tr:hover td{background:color-mix(in srgb,var(--accent-soft) 55%,var(--surface))}
+.dtable .r{text-align:right}
+.dtable .t-name a{color:var(--ink);font-weight:700;font-size:15px}
+.dtable .t-code{color:var(--ink-3);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.dtable .t-price{font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+.dtable .t-chg .num{font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+.dtable .t-tags{max-width:260px}
+.dtable .t-tags .tag{margin:2px 4px 2px 0}
+.dtable .t-hl{color:var(--ink-2);font-size:13.5px;max-width:260px}
+.dtable .move{white-space:nowrap}
+
+/* ---------- E안: 모바일 카드 피드 (아바타 없이 국면 색 띠) ---------- */
+.feed{display:none;gap:10px}
+.feed-card{display:flex;gap:12px;align-items:flex-start;color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:16px;padding:14px 14px 14px 13px;background:var(--surface);box-shadow:var(--shadow)}
+.feed-card:hover{text-decoration:none;border-color:var(--line-strong);border-left-color:var(--bc)}
+.feed-main{flex:1;min-width:0;display:grid;gap:5px}
+.feed-name{font-weight:800;font-size:16px;display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}
+.feed-name .code{font-size:12.5px;color:var(--ink-3);font-weight:600}
+.feed-sentence{color:var(--ink-2);font-size:14px;line-height:1.5}
+.feed-tags{display:flex;gap:5px;flex-wrap:wrap}
+.feed-right{flex:none;text-align:right;display:grid;gap:2px;justify-items:end}
+.feed-price{font-weight:800;font-size:15px}
+.feed-chg{font-weight:700;font-size:13.5px}
+.feed-right .spark{margin-top:4px}
+
+/* ---------- B안: 국면 지도 ---------- */
+.heat{padding:14px}
+.heat-map{display:flex;gap:8px;align-items:stretch}
+.heat-block{flex:1 1 0;min-width:118px;display:flex;flex-direction:column;gap:6px}
+.heat-head{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;font-weight:800;color:var(--bc);padding:2px 2px 4px;border-bottom:3px solid var(--bc)}
+.heat-head .num{color:var(--ink-3)}
+.heat-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(26px,1fr));grid-auto-rows:26px;grid-auto-flow:dense;gap:3px}
+.tile{display:block;border-radius:5px;color:var(--ink);transition:filter .12s,opacity .12s;overflow:hidden}
+.tile:hover{filter:brightness(1.15);text-decoration:none;outline:2px solid var(--ink);outline-offset:-1px}
+.tile.big{grid-column:span 3;grid-row:span 2;padding:5px 7px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.tile.on-dark{color:#fff}
+.tile .t-n{font-weight:800;font-size:12.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .t-c{font-weight:700;font-size:11.5px}
+.tile.dim{opacity:.18}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tile.on-dark{color:#0b1017}}
+:root[data-theme="dark"] .tile.on-dark{color:#0b1017}
+.heat-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.heat-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--bc);vertical-align:-1px}
+.heat-legend .hl-note{margin-left:auto;color:var(--ink-3)}
+
+/* ---------- C안: 종목 차트 제목·부제 ---------- */
+.chart-headline{margin-bottom:10px}
+.chart-headline h2{font-size:clamp(18px,2.4vw,21px);font-weight:800;margin-top:4px}
+.chart-sub{margin:4px 0 0;font-size:13.5px;color:var(--ink-3)}
+
+@media (max-width:860px){
+  .heat-map{flex-direction:column}
+  .heat-block{min-width:0}
+  .heat-legend .hl-note{margin-left:0}
+}
+@media (max-width:720px){
+  .dtable-wrap{display:none}
+  .feed{display:grid}
+  .v2-phase-row{grid-template-columns:repeat(3,1fr)}
+  .v2-phase{border-left:0;padding:10px 4px 4px;border-top:1px solid var(--line)}
+  .v2-phase:nth-child(-n+3){border-top:0}
+  .v2-phase::after{left:4px;right:4px}
+  .vp-count{font-size:21px}
+  .ver-chip span{display:none}
+}
+@media (max-width:600px){
+  .v2-tools .lsearch{flex:1 1 140px}
+  .v2-tools .lsearch input{width:100%}
+}

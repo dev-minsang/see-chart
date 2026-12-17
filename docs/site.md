@@ -16,12 +16,25 @@ tools/make_sample_data.py # 샘플 JSON 생성기 (가상 종목 30개)
 docs/json-schema.md       # 화면용 JSON 스키마 v1
 ```
 
+## 디자인 버전
+
+디자인은 폴더 단위로 따로 관리합니다. 같은 `data/`(화면용 JSON 스키마 v1)를 읽으므로 배치·배포는 그대로이고, 머리글 칩과 바닥글 링크로 같은 화면을 다른 버전으로 바로 열 수 있습니다.
+
+| 버전 | 위치 | 기준 목업 | 특징 |
+| --- | --- | --- | --- |
+| v1 | `site/` (`/index.html`) | 2026-12-16 목업 A안 | 결론 문장 + 국면 카드 + 전환 종목 표 |
+| v2 | `site/v2/` (`/v2/index.html`) | 2026-12-17 목업 "다섯 안 비교와 추천 조합" | A안 뼈대에 B안 국면 지도(목록/지도 토글, 색=국면/등락률), D안 고밀도 표와 기준 시각(데스크톱), E안 카드 피드(모바일, 아바타 대신 국면 색 띠), C안 차트 직접 라벨·국면 전환 주석 |
+
+- v2는 `site/v2/assets/v2.css`가 v1의 `app.css`를 `@import`한 뒤 바뀐 부분만 덧씌웁니다. 차트 라이브러리는 `site/assets/vendor`를 함께 씁니다.
+- JS는 버전마다 따로 둡니다(`site/v2/assets/*.js`는 v1에서 갈라진 사본). 한 버전을 고치거나 지워도 다른 버전에 영향이 없습니다.
+- 하나로 정하면: v2를 기본으로 하려면 `site/v2/` 내용을 `site/`로 옮기고 경로(`../data`, `../../assets/...`)를 되돌리면 됩니다.
+
 ## 로컬 실행
 
 ```bash
 pip install numpy pandas
 python tools/make_sample_data.py --out site/data --days 500
-cd site && python -m http.server 8000   # http://localhost:8000
+cd site && python -m http.server 8000   # v1 http://localhost:8000 · v2 http://localhost:8000/v2/
 ```
 
 `file://`로 직접 열면 fetch가 막히므로 꼭 로컬 서버로 엽니다.

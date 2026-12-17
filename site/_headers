@@ -4,6 +4,9 @@
 /assets/*
   Cache-Control: public, max-age=3600
 
+/v2/assets/*
+  Cache-Control: public, max-age=3600
+
 /assets/favicon.svg
   Cache-Control: public, max-age=86400
 
