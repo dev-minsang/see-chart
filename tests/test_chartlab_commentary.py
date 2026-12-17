@@ -1,3 +1,4 @@
+import os
 import pytest
 
 from chartlab.commentary import (
@@ -104,7 +105,8 @@ def test_make_client_selection(monkeypatch):
     assert isinstance(make_client(), ClaudeClient)
     monkeypatch.setenv("GEMINI_API_KEY", "y")
     c = make_client()
-    assert isinstance(c, FallbackClient) and isinstance(c.clients[1], GeminiClient)
+    assert isinstance(c, FallbackClient) and isinstance(c.clients[0], GeminiClient) and isinstance(c.clients[1], ClaudeClient)
+    assert c.clients[1].model == "claude-haiku-5-5" or os.getenv("LLM_CLAUDE_MODEL")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     assert isinstance(make_client(), GeminiClient)
 

@@ -346,12 +346,12 @@ class ClaudeClient:
     """Anthropic SDK. Claude Console(platform.claude.com) API 키가 필요하다.
 
     Claude Max 구독에 딸린 월 $100 API 크레딧은 Console 조직에 연결해야 들어오고, 매 결제 주기 끝에 소멸(이월 없음).
-    기본 claude-opus-5-5 (입력 $4 / 출력 $20 per 1M), effort low. 하루 40회 기준 월 $15~20 정도.
+    기본 claude-haiku-5-5 (입력 $0.1 / 출력 $0.5 per 1M), effort low. Gemini 무료 한도를 넘을 때만 쓰여 월 $1 미만.
     더 아끼려면 LLM_CLAUDE_MODEL=claude-sonnet-5-5 ($2/$10) 또는 claude-haiku-5-5 ($0.10/$0.50).
     JSON 스키마 출력(structured outputs). temperature 는 최신 API에서 받지 않으므로 보내지 않는다.
     Opus·Sonnet 5.5 는 안전 분류기 거절 시 서버 측 대체 모델로 다시 돌리는 fallbacks 를 켠다(Haiku 는 미지원).
     """
-    model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-opus-5-5"))
+    model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-haiku-5-5"))
     max_calls: int = field(default_factory=lambda: int(os.getenv("LLM_CLAUDE_MAX_CALLS", "500")))
     effort: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_EFFORT", "low"))
     _client: object = None
@@ -415,7 +415,8 @@ class FallbackClient:
 def make_client() -> LLMClient | None:
     """환경변수로 고른다. LLM_PROVIDER=claude|gemini|auto(기본).
 
-    auto: ANTHROPIC_API_KEY 가 있으면 Claude 먼저, GEMINI_API_KEY 가 있으면 그다음(또는 단독). 둘 다 없으면 None(템플릿만).
+    auto: GEMINI_API_KEY 가 있으면 Gemini 무료 구간 먼저, 한도를 넘으면 ANTHROPIC_API_KEY 의 Claude(기본 Haiku)로.
+    둘 다 없으면 None(템플릿만). (2026-12-17 결정: Gemini 무료 + Haiku 유료)
     """
     prov = os.getenv("LLM_PROVIDER", "auto").lower()
     has_c, has_g = bool(os.getenv("ANTHROPIC_API_KEY")), bool(os.getenv("GEMINI_API_KEY"))
@@ -423,7 +424,7 @@ def make_client() -> LLMClient | None:
         return ClaudeClient() if has_c else None
     if prov == "gemini":
         return GeminiClient() if has_g else None
-    chain = ([ClaudeClient()] if has_c else []) + ([GeminiClient()] if has_g else [])
+    chain = ([GeminiClient()] if has_g else []) + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
     return chain[0] if len(chain) == 1 else FallbackClient(chain)
