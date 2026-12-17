@@ -3,7 +3,7 @@
 DC := docker compose -f docker/docker-compose.yml --env-file .env
 RUN := $(DC) --profile tools run --rm tools
 
-.PHONY: env build db up down ps logs shell check-fsc validate validate-report pages-project pages-check \
+.PHONY: env build db up down ps logs shell check-fsc fsc-compare validate validate-report pages-project pages-check \
         commentary-plan commentary-submit commentary-collect compare-models test
 
 env:               ## .env 준비(없으면 복사, 내부 비밀번호 랜덤 생성)
@@ -32,6 +32,9 @@ shell:             ## 도구 컨테이너 셸
 
 check-fsc:         ## 공공데이터포털 키·데이터 범위 확인
 	$(RUN) python scripts/check_fsc.py
+
+fsc-compare:       ## 금융위 시세 API V2·V3 응답 비교(필드·값·과거 범위)
+	$(RUN) python scripts/compare_fsc_versions.py $(ARGS)
 
 validate:          ## 시세 백필 → 수정주가 → 국면 판정 → out/validation/report.html
 	$(RUN) python scripts/local_validate.py
