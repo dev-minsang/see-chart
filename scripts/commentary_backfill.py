@@ -11,6 +11,12 @@ Max 구독의 월 API 크레딧이 소멸하기 전에 고품질 해설(기본 O
     python scripts/commentary_backfill.py collect                      # 끝난 배치 결과를 검증해 DB·JSONL 저장 (다시 실행해도 안전)
 
 상태 파일: out/commentary_backfill/state.json, 데이터: out/commentary_backfill/dataset.jsonl
+
+모델 비교용 전체 백필(이미 해설이 있는 날짜도 다시 생성):
+    LLM_CLAUDE_MODEL=claude-haiku-5-5 python scripts/commentary_backfill.py plan --run haiku --all --start 2020-01-02
+  - 상태·데이터는 out/commentary_backfill_haiku/ 에 따로 쌓인다.
+  - DB 에는 LLM 해설이 아직 없는 (날짜, 종목)만 넣는다. 기존(Sonnet) 해설은 덮어쓰지 않는다.
+  - 비교: python scripts/compare_datasets.py out/commentary_backfill/dataset.jsonl out/commentary_backfill_haiku/dataset.jsonl
 """
 from __future__ import annotations
 
@@ -42,7 +48,7 @@ STATE = OUT / "state.json"
 DATASET = OUT / "dataset.jsonl"
 
 MODEL = os.getenv("LLM_CLAUDE_MODEL", "claude-opus-5-5")
-EFFORT = os.getenv("LLM_CLAUDE_EFFORT", "low")
+EFFORT = os.getenv("LLM_CLAUDE_EFFORT", "medium")
 # 100만 토큰당 표준 단가 (입력, 출력). Batches 는 이 값의 50%
 PRICE = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
@@ -81,12 +87,16 @@ def event_dates(conn, start: dt.date, end: dt.date) -> dict[dt.date, set[str]]:
     return out
 
 
-def build_inputs(conn, start: dt.date, end: dt.date) -> list[dict]:
-    """최근 날짜부터. 이미 LLM 해설이 있는 (날짜, 종목)은 뺀다."""
+def llm_done(conn, start: dt.date, end: dt.date) -> set:
     with conn.cursor() as cur:
         cur.execute("SELECT trade_date, ticker FROM daily_commentary WHERE source = 'llm'"
                     " AND trade_date BETWEEN %s AND %s", (start, end))
-        have = {(r["trade_date"], r["ticker"]) for r in cur.fetchall()}
+        return {(r["trade_date"], r["ticker"]) for r in cur.fetchall()}
+
+
+def build_inputs(conn, start: dt.date, end: dt.date, include_done: bool = False) -> list[dict]:
+    """최근 날짜부터. 이미 LLM 해설이 있는 (날짜, 종목)은 뺀다(include_done 이면 포함: 모델 비교용)."""
+    have = set() if include_done else llm_done(conn, start, end)
     inputs = []
     for d, tickers in sorted(event_dates(conn, start, end).items(), reverse=True):
         todo = sorted(t for t in tickers if (d, t) not in have)
@@ -140,13 +150,13 @@ def cmd_plan(a, conn, client) -> None:
         log.info("패턴 재계산(%s 기준 전체 이력)…", end)
         patterns.track_day(conn, end)
         conn.commit()
-    inputs = build_inputs(conn, start, end)
-    log.info("대상 %d건 (%s ~ %s)", len(inputs), start, end)
+    inputs = build_inputs(conn, start, end, a.all)
+    log.info("대상 %d건 (%s ~ %s)%s", len(inputs), start, end, " · 기존 해설 포함(비교용)" if a.all else "")
     if not inputs:
         return
     p = pilot(client, inputs)
     st = load_state()
-    st.update(pilot=p, start=str(start), end=str(end), model=MODEL, effort=EFFORT)
+    st.update(pilot=p, start=str(start), end=str(end), model=MODEL, effort=EFFORT, all=a.all)
     save_state(st)
     n_budget = int(a.budget / p["usd_per_item_batch"]) if p["usd_per_item_batch"] else len(inputs)
     print(json.dumps({k: v for k, v in p.items() if k != "samples"}, ensure_ascii=False, indent=1))
@@ -176,7 +186,9 @@ def cmd_submit(a, conn, client) -> None:
     if not st.get("pilot"):
         sys.exit("먼저 plan 을 실행하세요.")
     start, end = dt.date.fromisoformat(st["start"]), dt.date.fromisoformat(st["end"])
-    inputs = build_inputs(conn, start, end)
+    if st.get("model") and st["model"] != MODEL:
+        sys.exit(f"plan 은 {st['model']} 로 했는데 지금 LLM_CLAUDE_MODEL={MODEL} 입니다. 같은 모델로 실행하세요.")
+    inputs = build_inputs(conn, start, end, st.get("all", False))
     pending = {cid for b in st["batches"] if not b.get("collected") for cid in b["ids"]}
     inputs = [i for i in inputs if custom_id(i) not in pending]
     n = min(len(inputs), int(a.budget / st["pilot"]["usd_per_item_batch"]))
@@ -195,6 +207,10 @@ def cmd_submit(a, conn, client) -> None:
         save_state(st)
         log.info("배치 %s 제출: %d건", b.id, len(chunk))
     print(f"제출 {n}건, 예상 ${n * st['pilot']['usd_per_item_batch']:.1f}. 보통 1시간 안, 최대 24시간 뒤 collect 하세요.")
+
+
+def _as_date(v):
+    return v if isinstance(v, dt.date) else dt.date.fromisoformat(str(v)[:10])
 
 
 def cmd_collect(a, conn, client) -> None:
@@ -235,12 +251,18 @@ def cmd_collect(a, conn, client) -> None:
                 rows.append([r[k] for k in kc.COLUMNS])
                 f.write(json.dumps({"id": res.custom_id, "model": MODEL, "effort": EFFORT, "input": inp,
                                     "output": out, "errors": errs, "usage": usage}, ensure_ascii=False) + "\n")
+        if st.get("all"):  # 비교용 전체 백필: 기존 LLM 해설은 덮어쓰지 않는다
+            ds = [dt.date.fromisoformat(x[:10]) for x in b["ids"]]
+            have = llm_done(conn, min(ds), max(ds))
+            ki, kd = kc.COLUMNS.index("ticker"), kc.COLUMNS.index("trade_date")
+            rows = [x for x in rows if (_as_date(x[kd]), x[ki]) not in have]
         upsert(conn, "daily_commentary", kc.COLUMNS, rows)
         conn.commit()
         b["collected"] = dt.datetime.now().isoformat(timespec="seconds")
         b["stats"] = dict(stats)
         save_state(st)
-        print(f"{b['id']}: 저장 {len(rows)}건 {dict(stats)}")
+        print(f"{b['id']}: 결과 {sum(stats.values())}건 {dict(stats)}, DB 저장 {len(rows)}건"
+              + (" (기존 LLM 해설은 보존)" if st.get("all") else ""))
 
 
 def main() -> None:
@@ -250,7 +272,13 @@ def main() -> None:
     ap.add_argument("--start", help="기본: 마지막 판정일 3년 전")
     ap.add_argument("--end", help="기본: 마지막 판정일")
     ap.add_argument("--skip-patterns", action="store_true")
+    ap.add_argument("--run", default="", help="별도 실행 이름(예: haiku). 상태·데이터를 out/commentary_backfill_<이름>/ 에 따로 둔다")
+    ap.add_argument("--all", action="store_true", help="plan 전용: 이미 LLM 해설이 있는 날짜도 다시 생성(모델 비교용)")
     a = ap.parse_args()
+    global OUT, STATE, DATASET
+    if a.run:
+        OUT = ROOT / "out" / f"commentary_backfill_{a.run}"
+        STATE, DATASET = OUT / "state.json", OUT / "dataset.jsonl"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     client = anthropic.Anthropic()
     conn = connect()
