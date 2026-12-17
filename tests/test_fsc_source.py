@@ -102,3 +102,18 @@ def test_backfill_dates_chunks(monkeypatch):
     assert fsc.backfill_dates(c, days) == 22
     assert len(calls) == 3 and calls[0] == (dt.date(2026, 11, 2), dt.date(2026, 11, 15))
     c.close()
+
+
+def test_price_url_version(monkeypatch):
+    from kchart.collect import fsc
+    monkeypatch.delenv("FSC_PRICE_URL", raising=False)
+    monkeypatch.delenv("FSC_API_VER", raising=False)
+    assert fsc.price_url().endswith("GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2")
+    monkeypatch.setenv("FSC_API_VER", "v3")
+    assert fsc.price_url().endswith("GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3")
+    monkeypatch.setenv("FSC_PRICE_URL", "https://example.invalid/x")
+    assert fsc.price_url() == "https://example.invalid/x"
+    assert fsc.price_url("V2").endswith("_V2")
+    import pytest
+    with pytest.raises(ValueError):
+        fsc.price_url("V9")
