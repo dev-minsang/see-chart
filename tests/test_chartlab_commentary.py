@@ -98,15 +98,16 @@ def test_select_and_skip(inp):
 
 def test_make_client_selection(monkeypatch):
     from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, make_client
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER"):
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert make_client() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     assert isinstance(make_client(), ClaudeClient)
     monkeypatch.setenv("GEMINI_API_KEY", "y")
     c = make_client()
-    assert isinstance(c, FallbackClient) and isinstance(c.clients[0], GeminiClient) and isinstance(c.clients[1], ClaudeClient)
-    assert c.clients[1].model == "claude-haiku-5-5" or os.getenv("LLM_CLAUDE_MODEL")
+    assert isinstance(c, FallbackClient) and [type(x) for x in c.clients] == [GeminiClient, GeminiClient, ClaudeClient]
+    assert [x.model for x in c.clients[:2]] == ["gemini-4-hydrogen", "gemini-3.8-flash"]
+    assert c.clients[-1].model == "claude-haiku-5-5" or os.getenv("LLM_CLAUDE_MODEL")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     assert isinstance(make_client(), GeminiClient)
 
@@ -178,11 +179,11 @@ def test_openrouter_parse_and_chain(monkeypatch):
     from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, OpenRouterClient, make_client
     assert OpenRouterClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
     assert OpenRouterClient._parse("no json") == {}
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER"):
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "o")
     assert isinstance(make_client(), OpenRouterClient)
     monkeypatch.setenv("GEMINI_API_KEY", "g")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "c")
     c = make_client()
-    assert [type(x) for x in c.clients] == [GeminiClient, OpenRouterClient, ClaudeClient]
+    assert [type(x) for x in c.clients] == [GeminiClient, GeminiClient, OpenRouterClient, ClaudeClient]

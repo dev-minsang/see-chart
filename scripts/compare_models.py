@@ -85,10 +85,12 @@ def main() -> None:
                     o = c.generate(SYSTEM_PROMPT, user_prompt(r["input"]))
                     errs = verify(o, r["input"])
                 except QuotaExceeded as e:
-                    print(f"{m}: 한도 도달({i - 1}건에서 멈춤) {e}")
+                    print(f"{m}: 한도 도달 또는 키 오류({i - 1}건에서 멈춤) {str(e)[:160]}")
                     break
                 except Exception as e:  # noqa: BLE001
                     o, errs = {}, [f"호출 오류 {e!r}"[:200]]
+                if not o and not errs:
+                    errs = ["빈 응답"]
                 rec = {"model": m, "id": r["id"], "output": o, "errors": errs, "sec": round(time.monotonic() - t0, 1)}
                 res[m].append(rec)
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
