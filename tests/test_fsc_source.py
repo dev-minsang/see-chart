@@ -108,7 +108,7 @@ def test_price_url_version(monkeypatch):
     from kchart.collect import fsc
     monkeypatch.delenv("FSC_PRICE_URL", raising=False)
     monkeypatch.delenv("FSC_API_VER", raising=False)
-    assert fsc.price_url().endswith("GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2")
+    assert fsc.price_url().endswith("GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3")
     monkeypatch.setenv("FSC_API_VER", "v3")
     assert fsc.price_url().endswith("GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3")
     monkeypatch.setenv("FSC_PRICE_URL", "https://example.invalid/x")

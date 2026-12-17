@@ -24,7 +24,7 @@ from .universe import classify_security
 log = logging.getLogger(__name__)
 
 URL_TEMPLATE = "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_{v}/getStockPriceInfo_{v}"
-DEFAULT_VER = "V2"     # 실데이터로 검증된 버전. V3 전환은 FSC_API_VER=V3 (scripts/compare_fsc_versions.py 로 먼저 비교)
+DEFAULT_VER = "V3"     # 2026-12-17 맥 실호출로 V2와 필드·값 동일 확인. V2 로 되돌리려면 FSC_API_VER=V2
 DEFAULT_URL = URL_TEMPLATE.format(v=DEFAULT_VER)
 
 
