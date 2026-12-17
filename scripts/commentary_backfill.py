@@ -160,7 +160,8 @@ def cmd_plan(a, conn, client) -> None:
     save_state(st)
     n_budget = int(a.budget / p["usd_per_item_batch"]) if p["usd_per_item_batch"] else len(inputs)
     print(json.dumps({k: v for k, v in p.items() if k != "samples"}, ensure_ascii=False, indent=1))
-    print(f"\n시험 {p['n']}건 검증 통과 {p['pass']}건. 배치 단가 약 ${p['usd_per_item_batch']:.4f}/건")
+    print(f"\n모델 {MODEL} (effort {EFFORT}), 저장 위치 {OUT.relative_to(ROOT)}")
+    print(f"시험 {p['n']}건 검증 통과 {p['pass']}건. 배치 단가 약 ${p['usd_per_item_batch']:.4f}/건")
     print(f"전체 {len(inputs)}건 예상 ${len(inputs) * p['usd_per_item_batch']:.1f}, "
           f"예산 ${a.budget}로 최근 {min(n_budget, len(inputs))}건 가능")
     print_samples(p)
