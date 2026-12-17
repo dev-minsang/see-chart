@@ -1,9 +1,9 @@
 """화면용 정적 JSON 생성 — 정적 사이트 스레드의 'JSON 스키마 v1'(docs/json-schema.md)에 맞춘다.
 
 출력 (out_dir/site/data/)
-  summary.json            홈: 분포, 이벤트·패턴 개수, 오늘 변화 종목, 대표 해설
+  summary.json            홈: 분포, 국면 비중 흐름(breadth), 이벤트·패턴 개수, 오늘 변화 종목, 대표 해설
   patterns.json           패턴 탐색: 형성 중 + 최근 N거래일 안에 완성·무효
-  stocks/index.json       검색용 전체 목록
+  stocks/index.json       전체 종목 화면·검색용 목록(국면 지속일, 52주 위치, 오늘 태그)
   stocks/{ticker}.json    종목 상세
 
 임시 디렉터리에 만든 뒤 통째로 바꿔치기해, 배포 도중 반쯤 쓰인 파일이 나가지 않게 한다.
@@ -23,7 +23,9 @@ from ..config import settings
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VER = 1
+SCHEMA_VER = 2                 # v2: breadth, 국면 지속일, 전체 종목 필드, 현재 국면 해설
+BREADTH_DAYS = 60
+REGIME_CODES = ("UP_STRONG", "UP_TURN", "RANGE", "DOWN_TURN", "DOWN_STRONG")
 PATTERN_KEEP_DAYS = 5          # 완성·무효 패턴을 patterns.json 에 남기는 거래일 수
 HISTORY_SEGMENTS = 12
 HS_LABELS = ["왼쪽 어깨", "저점", "머리", "저점", "오른쪽 어깨"]
@@ -97,6 +99,37 @@ def regime_history(rows: list[dict], limit: int = HISTORY_SEGMENTS) -> list[dict
     if segs:
         segs[-1].pop("_last")
     return list(reversed(segs))[:limit]
+
+
+def run_days(regimes: list) -> int:
+    """일별 국면 목록(오래된 순)에서 마지막 국면이 이어진 거래일 수. 비어 있거나 마지막이 None이면 0."""
+    if not regimes or regimes[-1] is None:
+        return 0
+    n, cur = 0, regimes[-1]
+    for r in reversed(regimes):
+        if r != cur:
+            break
+        n += 1
+    return n
+
+
+def breadth_series(rows: list[dict]) -> list[dict]:
+    """[{trade_date, regime, n}] → 날짜순 [{d, UP_STRONG: n, ...}]. 없는 국면은 0."""
+    by_d: dict = {}
+    for r in rows:
+        if r["regime"] not in REGIME_CODES:
+            continue
+        day = by_d.setdefault(r["trade_date"], {k: 0 for k in REGIME_CODES})
+        day[r["regime"]] += int(r["n"])
+    return [{"d": d, **by_d[d]} for d in sorted(by_d)]
+
+
+def pos52(close, lo, hi):
+    """52주 저점~고점 사이 위치(0~100). 계산 불가면 None."""
+    c, lo, hi = _f(close), _f(lo), _f(hi)
+    if c is None or lo is None or hi is None or hi <= lo:
+        return None
+    return round(max(0.0, min(1.0, (c - lo) / (hi - lo))) * 100, 1)
 
 
 def pattern_view(p: dict, close: float | None, dates: list[dt.date] | None = None) -> dict:
@@ -218,6 +251,14 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                          FROM daily_commentary WHERE trade_date = %s""", (as_of,))
         comments = {r["ticker"]: r for r in cur.fetchall()}
 
+        breadth_from = tdays[-BREADTH_DAYS] if len(tdays) >= BREADTH_DAYS else since
+        cur.execute("""SELECT r.trade_date, r.regime, COUNT(*) AS n
+                         FROM daily_regime r JOIN stock_master m ON m.ticker = r.ticker
+                        WHERE m.exclude_reason IS NULL AND m.is_active = 1
+                          AND r.trade_date BETWEEN %s AND %s
+                        GROUP BY r.trade_date, r.regime""", (breadth_from, as_of))
+        breadth = breadth_series(cur.fetchall())
+
         cur.execute("""SELECT ticker, close FROM daily_price
                         WHERE trade_date BETWEEN %s AND %s ORDER BY ticker, trade_date""", (spark_from, as_of))
         closes60 = defaultdict(list)
@@ -239,59 +280,9 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
         # 템플릿 대체본은 항상 검증 통과. LLM 본문은 검증 오류가 없을 때만
         return c["source"] != "llm" or _json_col(c["verify_errors"]) in (None, [], {})
 
-    # ---- summary.json
-    regime_counts, tag_counts = defaultdict(int), defaultdict(int)
-    pattern_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    for st in stocks:
-        regime_counts[st["regime"] or "NA"] += 1
-        for t in tags_today.get(st["ticker"], []):
-            tag_counts[t] += 1
-    for p in patterns:
-        if p["ticker"] in by_t and (p["status"] == "FORMING" or p["status_date"] == as_of):
-            pattern_counts[p["pattern"]][p["status"]] += 1
-
-    changes = []
-    for st in stocks:
-        t = st["ticker"]
-        pat_today = [{"pattern": p["pattern"], "status": p["status"]}
-                     for p in pats_by_t[t] if p["status_date"] == as_of]
-        if not (changed(st) or tags_today.get(t) or pat_today):
-            continue
-        c = comments.get(t)
-        changes.append({
-            "ticker": t, "name": st["name"], "regime": st["regime"] or "NA",
-            "prev_regime": st["prev_regime"], "chg_pct": _f(st["change_pct"], 2), "close": _won(st["close"]),
-            "tags": sorted(tags_today.get(t, [])), "patterns": pat_today,
-            "spark60": spark(closes60.get(t, [])),
-            "headline": c["title"] if c and verified(c) else None,
-        })
-    changes.sort(key=lambda x: (not changed(by_t[x["ticker"]]), -abs(x["chg_pct"] or 0)))
-
-    featured = None
-    for x in changes:
-        c = comments.get(x["ticker"])
-        if c and verified(c):
-            featured = {"ticker": x["ticker"], "name": x["name"], "title": c["title"], "body": c["body"]}
-            break
-
-    _dump(tmp / "summary.json", {
-        **head, "generated_at": dt.datetime.now(KST).isoformat(timespec="seconds"), "sample": sample,
-        "universe": sum(1 for st in stocks if (st["regime"] or "NA") != "NA"),
-        "regime_changed": sum(1 for st in stocks if changed(st)),
-        "regime_counts": dict(regime_counts), "tag_counts": dict(tag_counts),
-        "pattern_counts": {k: dict(v) for k, v in pattern_counts.items()},
-        "changes": changes, "featured": featured,
-    })
-
-    # ---- stocks/index.json
-    _dump(tmp / "stocks" / "index.json", {
-        "schema_ver": SCHEMA_VER, "asof": as_of,
-        "stocks": [{"t": st["ticker"], "n": st["name"], "r": st["regime"] or "NA",
-                    "c": _f(st["change_pct"], 2)} for st in stocks],
-    })
-
     # ---- stocks/{ticker}.json
     pattern_index: dict[str, list] = defaultdict(list)
+    ext: dict[str, dict] = {}       # 종목별 국면 지속일·52주 위치 (summary·index에 쓴다)
     with conn.cursor() as cur:
         for st in stocks:
             t = st["ticker"]
@@ -304,7 +295,10 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
             rows = cur.fetchall()
             cur.execute("""SELECT trade_date, regime FROM daily_regime
                             WHERE ticker = %s AND trade_date <= %s ORDER BY trade_date""", (t, as_of))
-            hist = regime_history(cur.fetchall())
+            regime_rows = cur.fetchall()
+            hist = regime_history(regime_rows)
+            run = run_days([r["regime"] for r in regime_rows])
+            run_start = hist[0]["start"] if hist else None
             cur.execute("""SELECT MAX(high) hi, MIN(low) lo FROM (
                              SELECT high, low FROM daily_price WHERE ticker = %s AND trade_date <= %s
                              ORDER BY trade_date DESC LIMIT 250) x""", (t, as_of))
@@ -325,7 +319,16 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                     "spark": spark(cs),
                 })
 
-            c = comments.get(t)
+            # 해설: 오늘 것이 없으면 현재 국면이 시작된 뒤 가장 최근의 검증된 해설
+            c, c_date = comments.get(t), as_of
+            if not (c and verified(c)) and run_start:
+                cur.execute("""SELECT trade_date, title, body, source, input_json, verify_errors
+                                 FROM daily_commentary WHERE ticker = %s AND trade_date BETWEEN %s AND %s
+                                ORDER BY trade_date DESC LIMIT 5""", (t, run_start, as_of))
+                c = next((x for x in cur.fetchall() if verified(x)), None)
+                c_date = c["trade_date"] if c else None
+            ext[t] = {"d": run or None, "days": run or None, "s": run_start,
+                      "p52": pos52(st["close"], hl["lo"], hl["hi"])}
             atr = _f(st["atr14"])
             _dump(tmp / "stocks" / f"{t}.json", {
                 **head, "sample": sample, "ticker": t, "name": st["name"], "market": st["market"],
@@ -333,7 +336,7 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                          "volume": st["volume"]},
                 "regime": {"code": st["regime"] or "NA", "prev": st["prev_regime"],
                            "since": st["regime_since"], "candidate": st["candidate"],
-                           "changed_today": changed(st)},
+                           "changed_today": changed(st), "days": run or None},
                 "tags_today": sorted(tags_today.get(t, [])),
                 "patterns": pviews,
                 "indicators": {
@@ -343,7 +346,7 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                     "vol_ratio": _f(st["vol_ratio"], 2), "hi250": _won(hl["hi"]), "lo250": _won(hl["lo"]),
                 },
                 "commentary": None if not c or not verified(c) else {
-                    "date": as_of, "title": c["title"], "body": c["body"],
+                    "date": c_date, "today": c_date == as_of, "title": c["title"], "body": c["body"],
                     "facts": _json_col(c["input_json"]),
                     "source": "llm" if c["source"] == "llm" else "template", "verified": True,
                 },
@@ -358,6 +361,63 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                     "regime": [r["regime"] for r in rows],
                 },
             })
+
+    # ---- summary.json
+    regime_counts, tag_counts = defaultdict(int), defaultdict(int)
+    pattern_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for st in stocks:
+        regime_counts[st["regime"] or "NA"] += 1
+        for t in tags_today.get(st["ticker"], []):
+            tag_counts[t] += 1
+    for p in patterns:
+        if p["ticker"] in by_t and (p["status"] == "FORMING" or p["status_date"] == as_of):
+            pattern_counts[p["pattern"]][p["status"]] += 1
+
+    changes = []
+    for st in stocks:
+        t = st["ticker"]
+        pat_today = [{"pattern": p["pattern"], "status": p["status"]}
+                     for p in pats_by_t[t] if p["status_date"] == as_of]
+        if not (changed(st) or tags_today.get(t) or pat_today):
+            continue
+        c = comments.get(t)
+        ex = ext.get(t, {})
+        changes.append({
+            "ticker": t, "name": st["name"], "regime": st["regime"] or "NA",
+            "prev_regime": st["prev_regime"], "chg_pct": _f(st["change_pct"], 2), "close": _won(st["close"]),
+            "tags": sorted(tags_today.get(t, [])), "patterns": pat_today,
+            "spark60": spark(closes60.get(t, [])),
+            "headline": c["title"] if c and verified(c) else None,
+            "changed": changed(st), "days": ex.get("days"),
+        })
+    changes.sort(key=lambda x: (not changed(by_t[x["ticker"]]), -abs(x["chg_pct"] or 0)))
+
+    featured = None
+    for x in changes:
+        c = comments.get(x["ticker"])
+        if c and verified(c):
+            featured = {"ticker": x["ticker"], "name": x["name"], "title": c["title"], "body": c["body"]}
+            break
+
+    _dump(tmp / "summary.json", {
+        **head, "generated_at": dt.datetime.now(KST).isoformat(timespec="seconds"), "sample": sample,
+        "universe": sum(1 for st in stocks if (st["regime"] or "NA") != "NA"),
+        "regime_changed": sum(1 for st in stocks if changed(st)),
+        "regime_counts": dict(regime_counts), "tag_counts": dict(tag_counts),
+        "pattern_counts": {k: dict(v) for k, v in pattern_counts.items()},
+        "breadth": breadth, "changes": changes, "featured": featured,
+    })
+
+    # ---- stocks/index.json
+    _dump(tmp / "stocks" / "index.json", {
+        "schema_ver": SCHEMA_VER, "asof": as_of,
+        # t 코드, n 이름, r 국면, c 등락률, cl 종가, d 국면 지속 거래일, s 국면 시작일,
+        # p52 52주 저점~고점 위치(0~100), tg 오늘 태그
+        "stocks": [{"t": st["ticker"], "n": st["name"], "r": st["regime"] or "NA",
+                    "c": _f(st["change_pct"], 2), "cl": _won(st["close"]),
+                    **{k: ext.get(st["ticker"], {}).get(k) for k in ("d", "s", "p52")},
+                    "tg": sorted(tags_today.get(st["ticker"], []))} for st in stocks],
+    })
 
     # ---- patterns.json
     order = {"CONFIRMED": 0, "FORMING": 1, "INVALID": 2}

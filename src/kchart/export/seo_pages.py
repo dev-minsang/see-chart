@@ -202,7 +202,8 @@ def stock_body(d: dict) -> str:
 
     c = d.get("commentary")
     if c and c.get("body"):
-        out.append(f"""<section class="card sp-sec"><h2>오늘의 해설</h2>
+        when = "오늘의 해설" if c.get("today", True) or not c.get("date") else f"해설 ({dot(str(c['date']))} 국면 전환 때 작성)"
+        out.append(f"""<section class="card sp-sec"><h2>{e(when)}</h2>
   <h3>{e(c.get('title') or '')}</h3><p>{e(c['body'])}</p>
   <p class="muted small">{'AI 해설' if c.get('source') == 'llm' else '규칙 기반 해설'}: 계산된 지표만 인용하며, 숫자는 입력값과 대조해 검증했습니다.</p>
 </section>""")

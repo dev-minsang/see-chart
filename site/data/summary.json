@@ -1,8 +1,8 @@
 {
- "schema_ver": 1,
+ "schema_ver": 2,
  "rule_ver": "v0.1",
  "asof": "2026-12-15",
- "generated_at": "2026-12-16T23:54:37+09:00",
+ "generated_at": "2026-12-17T22:37:16+09:00",
  "sample": true,
  "data_source": {
   "name": "가상 시세(샘플)",
@@ -52,6 +52,488 @@
    "INVALID": 0
   }
  },
+ "breadth": [
+  {
+   "d": "2026-09-23",
+   "UP_STRONG": 7,
+   "UP_TURN": 1,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-09-24",
+   "UP_STRONG": 7,
+   "UP_TURN": 1,
+   "RANGE": 11,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-09-25",
+   "UP_STRONG": 7,
+   "UP_TURN": 1,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-09-28",
+   "UP_STRONG": 6,
+   "UP_TURN": 1,
+   "RANGE": 12,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-09-29",
+   "UP_STRONG": 6,
+   "UP_TURN": 1,
+   "RANGE": 12,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-09-30",
+   "UP_STRONG": 6,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-01",
+   "UP_STRONG": 6,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-02",
+   "UP_STRONG": 7,
+   "UP_TURN": 4,
+   "RANGE": 7,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-05",
+   "UP_STRONG": 8,
+   "UP_TURN": 4,
+   "RANGE": 6,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-06",
+   "UP_STRONG": 8,
+   "UP_TURN": 4,
+   "RANGE": 6,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-07",
+   "UP_STRONG": 8,
+   "UP_TURN": 4,
+   "RANGE": 7,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-08",
+   "UP_STRONG": 8,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-09",
+   "UP_STRONG": 9,
+   "UP_TURN": 3,
+   "RANGE": 8,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-12",
+   "UP_STRONG": 9,
+   "UP_TURN": 3,
+   "RANGE": 8,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-13",
+   "UP_STRONG": 9,
+   "UP_TURN": 3,
+   "RANGE": 7,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-10-14",
+   "UP_STRONG": 7,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-10-15",
+   "UP_STRONG": 7,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-10-16",
+   "UP_STRONG": 7,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-19",
+   "UP_STRONG": 7,
+   "UP_TURN": 3,
+   "RANGE": 8,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-20",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 7,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-10-21",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 4,
+   "DOWN_TURN": 10,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-22",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 4,
+   "DOWN_TURN": 10,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-23",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 3,
+   "DOWN_TURN": 11,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-10-26",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 3,
+   "DOWN_TURN": 10,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-27",
+   "UP_STRONG": 6,
+   "UP_TURN": 5,
+   "RANGE": 3,
+   "DOWN_TURN": 10,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-10-28",
+   "UP_STRONG": 7,
+   "UP_TURN": 4,
+   "RANGE": 3,
+   "DOWN_TURN": 9,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-10-29",
+   "UP_STRONG": 8,
+   "UP_TURN": 3,
+   "RANGE": 3,
+   "DOWN_TURN": 9,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-10-30",
+   "UP_STRONG": 6,
+   "UP_TURN": 4,
+   "RANGE": 4,
+   "DOWN_TURN": 9,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-02",
+   "UP_STRONG": 6,
+   "UP_TURN": 3,
+   "RANGE": 6,
+   "DOWN_TURN": 10,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-11-03",
+   "UP_STRONG": 5,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-04",
+   "UP_STRONG": 5,
+   "UP_TURN": 3,
+   "RANGE": 11,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-05",
+   "UP_STRONG": 5,
+   "UP_TURN": 3,
+   "RANGE": 11,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-06",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 12,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-09",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 12,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-10",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 8
+  },
+  {
+   "d": "2026-11-11",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 8
+  },
+  {
+   "d": "2026-11-12",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-13",
+   "UP_STRONG": 4,
+   "UP_TURN": 3,
+   "RANGE": 10,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-16",
+   "UP_STRONG": 5,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-17",
+   "UP_STRONG": 5,
+   "UP_TURN": 3,
+   "RANGE": 9,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 8
+  },
+  {
+   "d": "2026-11-18",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-19",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 6,
+   "DOWN_STRONG": 7
+  },
+  {
+   "d": "2026-11-20",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-23",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-24",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-11-25",
+   "UP_STRONG": 5,
+   "UP_TURN": 4,
+   "RANGE": 8,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-11-26",
+   "UP_STRONG": 4,
+   "UP_TURN": 4,
+   "RANGE": 10,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-11-27",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 11,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-11-30",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 11,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-12-01",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 11,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-12-02",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 11,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-12-03",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 10,
+   "DOWN_TURN": 9,
+   "DOWN_STRONG": 4
+  },
+  {
+   "d": "2026-12-04",
+   "UP_STRONG": 3,
+   "UP_TURN": 3,
+   "RANGE": 11,
+   "DOWN_TURN": 8,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-12-07",
+   "UP_STRONG": 3,
+   "UP_TURN": 3,
+   "RANGE": 11,
+   "DOWN_TURN": 7,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-12-08",
+   "UP_STRONG": 3,
+   "UP_TURN": 3,
+   "RANGE": 14,
+   "DOWN_TURN": 5,
+   "DOWN_STRONG": 5
+  },
+  {
+   "d": "2026-12-09",
+   "UP_STRONG": 3,
+   "UP_TURN": 2,
+   "RANGE": 15,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-12-10",
+   "UP_STRONG": 3,
+   "UP_TURN": 2,
+   "RANGE": 15,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-12-11",
+   "UP_STRONG": 3,
+   "UP_TURN": 2,
+   "RANGE": 15,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-12-14",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 13,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 6
+  },
+  {
+   "d": "2026-12-15",
+   "UP_STRONG": 3,
+   "UP_TURN": 4,
+   "RANGE": 13,
+   "DOWN_TURN": 4,
+   "DOWN_STRONG": 6
+  }
+ ],
  "changes": [
   {
    "ticker": "000210",
@@ -124,7 +606,9 @@
     35.3,
     19.1
    ],
-   "headline": "상승 전환에서 횡보 국면으로 바뀌었습니다"
+   "headline": "상승 전환에서 횡보 국면으로 바뀌었습니다",
+   "changed": true,
+   "days": 1
   },
   {
    "ticker": "000170",
@@ -202,7 +686,9 @@
     85.3,
     90.8
    ],
-   "headline": "횡보에서 상승 전환 국면으로 바뀌었습니다"
+   "headline": "횡보에서 상승 전환 국면으로 바뀌었습니다",
+   "changed": true,
+   "days": 1
   },
   {
    "ticker": "000050",
@@ -279,7 +765,9 @@
     45.7,
     0.0
    ],
-   "headline": "대세 하락 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 7
   },
   {
    "ticker": "000150",
@@ -356,7 +844,9 @@
     63.7,
     100.0
    ],
-   "headline": "대세 상승 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 14
   },
   {
    "ticker": "000010",
@@ -432,7 +922,9 @@
     27.6,
     87.8
    ],
-   "headline": "횡보 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 30
   },
   {
    "ticker": "000280",
@@ -507,7 +999,9 @@
     85.0,
     100.0
    ],
-   "headline": "대세 상승 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 48
   },
   {
    "ticker": "000140",
@@ -585,7 +1079,9 @@
     85.1,
     100.0
    ],
-   "headline": "삼각수렴 모양이 완성됐습니다"
+   "headline": "삼각수렴 모양이 완성됐습니다",
+   "changed": false,
+   "days": 45
   },
   {
    "ticker": "000070",
@@ -663,7 +1159,9 @@
     83.1,
     100.0
    ],
-   "headline": "쌍바닥 모양이 완성됐습니다"
+   "headline": "쌍바닥 모양이 완성됐습니다",
+   "changed": false,
+   "days": 2
   },
   {
    "ticker": "000060",
@@ -741,7 +1239,9 @@
     85.8,
     100.0
    ],
-   "headline": "쌍바닥 모양이 완성됐습니다"
+   "headline": "쌍바닥 모양이 완성됐습니다",
+   "changed": false,
+   "days": 2
   },
   {
    "ticker": "000040",
@@ -816,7 +1316,9 @@
     24.5,
     30.7
    ],
-   "headline": "대세 하락 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 21
   },
   {
    "ticker": "000190",
@@ -891,7 +1393,9 @@
     3.2,
     0.0
    ],
-   "headline": "하락 전환 국면이 이어지고 있습니다"
+   "headline": null,
+   "changed": false,
+   "days": 15
   },
   {
    "ticker": "000120",
@@ -969,7 +1473,9 @@
     3.7,
     0.0
    ],
-   "headline": "쌍봉 모양이 완성됐습니다"
+   "headline": "쌍봉 모양이 완성됐습니다",
+   "changed": false,
+   "days": 13
   },
   {
    "ticker": "000100",
@@ -1047,7 +1553,9 @@
     1.3,
     0.0
    ],
-   "headline": null
+   "headline": null,
+   "changed": false,
+   "days": 31
   }
  ],
  "featured": {

@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 RULE_VER = "v0.1"
-SCHEMA_VER = 1
+SCHEMA_VER = 2
 ASOF = date(2026, 12, 15)
 KST = timezone(timedelta(hours=9))
 DATA_SOURCE = {"name": "가상 시세(샘플)", "url": None, "note": "실제 시세 아님"}
@@ -407,6 +407,7 @@ def main():
     tag_counts = {k: 0 for k in TAGS}
     pattern_items = {k: [] for k in PATTERNS}
     featured = None
+    breadth: dict[str, dict[str, int]] = {}
 
     for i, name in enumerate(NAMES):
         ticker = f"{(i + 1) * 10:06d}"
@@ -422,6 +423,23 @@ def main():
         regime_changed = r.regime != p.regime
         need_comment = regime_changed or (pattern and pattern["status"] == "CONFIRMED") or bool(tags)
         commentary = template_commentary(name, p.regime, r.regime, r, tags, pattern) if need_comment else None
+        regs = df.regime.tolist()
+        days = 0
+        for g in reversed(regs):
+            if g != regs[-1]:
+                break
+            days += 1
+        k0 = len(df) - days
+        if commentary is None and k0 > 0:
+            # 오늘 해설이 없으면 현재 국면이 시작된 날 쓴 해설을 보여 준다(실배치와 같은 규칙)
+            rs, rp = df.iloc[k0], df.iloc[k0 - 1]
+            commentary = {**template_commentary(name, rp.regime, rs.regime, rs, tags_on(df, k0), None), "today": False}
+        elif commentary is not None:
+            commentary["today"] = True
+        for _, row_b in df.tail(60).iterrows():
+            day_b = breadth.setdefault(ds(row_b.d), {k: 0 for k in REGIMES})
+            day_b[row_b.regime] = day_b.get(row_b.regime, 0) + 1
+        p52 = r2(min(100.0, max(0.0, (r.c - r.lo250) / (r.hi250 - r.lo250) * 100)), 1) if r.hi250 > r.lo250 else None
 
         view = df.tail(args.days)
         hist = [b for b in regime_bands(df) if b["end"] is None or b["end"] >= ds(view.d.iat[0])]
@@ -430,7 +448,8 @@ def main():
             "ticker": ticker, "name": name, "market": "KOSPI", "data_source": DATA_SOURCE,
             "last": {"close": int(r.c), "chg_pct": r2(r.chg, 2), "volume": int(r.v)},
             "regime": {"code": r.regime, "prev": p.regime, "since": ds(r.regime_since),
-                       "candidate": r.candidate if isinstance(r.candidate, str) else None, "changed_today": bool(regime_changed)},
+                       "candidate": r.candidate if isinstance(r.candidate, str) else None, "changed_today": bool(regime_changed),
+                       "days": days},
             "tags_today": tags,
             "patterns": [pattern] if pattern else [],
             "indicators": {"ma20": r2(r.ma20, 0), "ma60": r2(r.ma60, 0), "ma120": r2(r.ma120, 0),
@@ -454,13 +473,16 @@ def main():
 
         row = {"ticker": ticker, "name": name, "regime": r.regime, "prev_regime": p.regime,
                "chg_pct": r2(r.chg, 2), "close": int(r.c)}
-        universe.append(row)
+        universe.append({**row, "days": days, "since": ds(df.d.iat[k0]), "p52": p52, "tags": tags})
 
         if regime_changed or tags or (pattern and pattern["status_date"] == ds(r.d)):
             changes.append({**row, "tags": tags,
                             "patterns": [{"pattern": pattern["pattern"], "status": pattern["status"]}] if pattern else [],
                             "spark60": spark(df.c),
-                            "headline": commentary["title"] if commentary else None})
+                            # 실배치와 같이 해설은 국면 전환·패턴 완성 날에만 새로 쓴다 → 그때만 표에 제목을 보인다
+                            "headline": commentary["title"] if commentary and commentary.get("today")
+                            and (regime_changed or (pattern and pattern["status"] == "CONFIRMED" and pattern["status_date"] == ds(r.d))) else None,
+                            "changed": bool(regime_changed), "days": days})
             if featured is None and regime_changed and commentary:
                 featured = {"ticker": ticker, "name": name, **{k: commentary[k] for k in ("title", "body")}}
         if pattern:
@@ -481,6 +503,7 @@ def main():
         "regime_counts": regime_counts, "tag_counts": tag_counts,
         "pattern_counts": {k: {s: sum(1 for x in v if x["status"] == s and (s == "FORMING" or x["today"]))
                                for s in ("FORMING", "CONFIRMED", "INVALID")} for k, v in pattern_items.items()},
+        "breadth": [{"d": d, **breadth[d]} for d in sorted(breadth)],
         "changes": changes, "featured": featured,
     }
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
@@ -489,7 +512,8 @@ def main():
          "patterns": pattern_items}, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     (out / "stocks" / "index.json").write_text(json.dumps(
         {"schema_ver": SCHEMA_VER, "asof": summary["asof"],
-         "stocks": [{"t": u["ticker"], "n": u["name"], "r": u["regime"], "c": u["chg_pct"]} for u in universe]},
+         "stocks": [{"t": u["ticker"], "n": u["name"], "r": u["regime"], "c": u["chg_pct"], "cl": u["close"],
+                     "d": u["days"], "s": u["since"], "p52": u["p52"], "tg": u["tags"]} for u in universe]},
         ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{total} stocks, changes={len(changes)}, regimes={regime_counts}")
 

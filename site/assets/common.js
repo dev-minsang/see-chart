@@ -46,6 +46,50 @@ export function regimeMove(prev, cur) {
   if (!prev || prev === cur) return `<span class="move">${badge(cur)}<span class="keep">유지</span></span>`;
   return `<span class="move"><span class="from">${REGIME[prev]?.ko ?? prev} →</span>${badge(cur)}</span>`;
 }
+// 국면 지속 거래일: 1이면 "오늘 전환", 아니면 "n거래일째"
+export const daysText = (d) => d == null ? '' : d <= 1 ? '오늘 전환' : `${d.toLocaleString()}거래일째`;
+// 국면 순서(강세 → 약세). 전환 방향 판단에 쓴다
+export const REGIME_RANK = { UP_STRONG: 0, UP_TURN: 1, RANGE: 2, DOWN_TURN: 3, DOWN_STRONG: 4 };
+
+// 내 종목: 로그인 없이 이 브라우저에만 저장(localStorage). 서버로 보내지 않는다
+const WATCH_KEY = 'watch';
+export function getWatch() {
+  try { const v = JSON.parse(localStorage.getItem(WATCH_KEY) || '[]'); return Array.isArray(v) ? v.filter((t) => /^\d{6}$/.test(t)) : []; } catch { return []; }
+}
+export function toggleWatch(t) {
+  const cur = getWatch(), on = !cur.includes(t);
+  const next = on ? [...cur, t] : cur.filter((x) => x !== t);
+  try { localStorage.setItem(WATCH_KEY, JSON.stringify(next)); } catch { /* 저장 불가: 무시 */ }
+  return on;
+}
+const STAR = (on) => `<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+export function starButton(t, name, { label = false } = {}) {
+  const on = getWatch().includes(t);
+  return `<button type="button" class="star${label ? ' with-label' : ''}" data-star="${t}" aria-pressed="${on}" aria-label="${esc(name)} 내 종목${on ? '에서 빼기' : '에 담기'}" title="내 종목${on ? '에서 빼기' : '에 담기'}">${STAR(on)}${label ? `<span>${on ? '내 종목' : '내 종목에 담기'}</span>` : ''}</button>`;
+}
+// 별 버튼 위임 처리. 링크 안에 있어도 이동하지 않게 막는다
+export function bindStars(root, onChange) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-star]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const on = toggleWatch(b.dataset.star);
+    const name = b.getAttribute('aria-label').replace(/ 내 종목.*$/, '');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', `${name} 내 종목${on ? '에서 빼기' : '에 담기'}`);
+    b.title = `내 종목${on ? '에서 빼기' : '에 담기'}`;
+    b.innerHTML = STAR(on) + (b.classList.contains('with-label') ? `<span>${on ? '내 종목' : '내 종목에 담기'}</span>` : '');
+    onChange?.(b.dataset.star, on);
+  });
+}
+
+// 기준 시각: "12월 15일 장 마감 기준 · 12월 16일 업데이트"
+export function asofLine(d) {
+  const m = (iso) => { const x = new Date(`${iso.slice(0, 10)}T00:00:00`); return `${x.getMonth() + 1}월 ${x.getDate()}일`; };
+  const upd = d.generated_at ? ` · ${m(d.generated_at)} ${d.generated_at.slice(11, 16)} 업데이트` : '';
+  return `${longDate(d.asof)} 장 마감 기준${upd}`;
+}
+
 export const tagHtml = (t) => `<span class="tag${HOT_TAGS.has(t) ? ' hot' : ''}">${TAG[t] ?? t}</span>`;
 export const patHtml = (p) => `<span class="tag pat">${PATTERN[p.pattern]?.ko ?? p.pattern} ${STATUS[p.status] ?? ''}</span>`;
 
@@ -87,7 +131,7 @@ export { ICON_SEARCH };
 const ICON_THEME = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
 export function mountChrome(active) {
-  const nav = [['index.html', '오늘의 국면', 'home'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
+  const nav = [['index.html', '오늘의 국면', 'home'], ['stocks.html', '전체 종목', 'stocks'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
   const head = document.createElement('header');
   head.className = 'topbar';
   head.innerHTML = `<div class="topbar-in">
@@ -109,7 +153,7 @@ export function mountChrome(active) {
     <div id="foot-src"></div>
     <div>과거 일봉을 공개된 규칙으로 분류한 결과이며 투자 권유·예측·추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 쓰고, 투자 판단과 책임은 이용자에게 있습니다.</div>
     <div id="foot-meta"></div>
-    <div><a href="/s/">전체 종목</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>`;
+    <div><a href="/s/">종목 색인</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>`;
   document.body.append(foot);
   setupTheme();
   setupSearch();
