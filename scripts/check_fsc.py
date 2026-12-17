@@ -36,7 +36,7 @@ def span_for_ticker(ticker: str = "005930") -> None:
     """기간 조회(beginBasDt~endBasDt)로 한 종목의 전체 건수와 양 끝 날짜를 본다."""
     import os
     import requests
-    url = os.environ.get("FSC_PRICE_URL", fsc.DEFAULT_URL)
+    url = fsc.price_url()
     base = {"serviceKey": fsc._key(), "resultType": "json", "likeSrtnCd": ticker,
             "beginBasDt": "20000101", "endBasDt": dt.date.today().strftime("%Y%m%d"), "numOfRows": 1}
     items, total = fsc._items(requests.get(url, params={**base, "pageNo": 1}, timeout=60).json())
@@ -58,6 +58,7 @@ def first_trading_day_with_data(year: int) -> dt.date | None:
 
 
 def main() -> int:
+    print(f"엔드포인트: {fsc.price_url()}")
     print("1) 최근 영업일 호출")
     d = dt.date.today() - dt.timedelta(days=1)
     items = []

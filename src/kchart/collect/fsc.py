@@ -23,7 +23,19 @@ from .universe import classify_security
 
 log = logging.getLogger(__name__)
 
-DEFAULT_URL = "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2"
+URL_TEMPLATE = "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_{v}/getStockPriceInfo_{v}"
+DEFAULT_VER = "V3"     # 2026-12-17 맥 실호출로 V2와 필드·값 동일 확인. V2 로 되돌리려면 FSC_API_VER=V2
+DEFAULT_URL = URL_TEMPLATE.format(v=DEFAULT_VER)
+
+
+def price_url(ver: str | None = None) -> str:
+    """FSC_PRICE_URL(전체 주소)이 있으면 그것, 없으면 FSC_API_VER(V2|V3, 기본 V2)로 만든 주소."""
+    if ver is None and (url := os.environ.get("FSC_PRICE_URL")):
+        return url
+    v = (ver or os.environ.get("FSC_API_VER") or DEFAULT_VER).strip().upper()
+    if v not in ("V2", "V3"):
+        raise ValueError(f"FSC_API_VER 는 V2 또는 V3: {v!r}")
+    return URL_TEMPLATE.format(v=v)
 PAGE_ROWS = 1000
 RANGE_ROWS = 10000     # 1회 최대 건수(활용가이드)
 EVENT_TOL = 1e-4      # 기준가/전일종가 비율 허용 오차(원 단위 정수라 사실상 0)
@@ -83,9 +95,9 @@ def fetch_range(start: dt.date, end: dt.date, session: requests.Session | None =
                   session, market, RANGE_ROWS)
 
 
-def _fetch(cond: dict, session, market: str, rows: int) -> list[dict]:
+def _fetch(cond: dict, session, market: str, rows: int, url: str | None = None) -> list[dict]:
     s = session or requests
-    url = os.environ.get("FSC_PRICE_URL", DEFAULT_URL)
+    url = url or price_url()
     out, page = [], 1
     while True:
         params = {"serviceKey": _key(), "resultType": "json", "numOfRows": rows, "pageNo": page,

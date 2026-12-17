@@ -11,7 +11,7 @@
 - `site/` 정적 화면, `docs/` 문서, `docker/` compose, `scripts/` 확인·검증·백업 스크립트, `tests/` pytest
 
 ## 수집처
-- 공개용은 `KCHART_PRICE_SOURCE=fsc`(공공데이터포털 「금융위원회_주식시세정보」, V2 엔드포인트). 데이터는 2020-01-02부터.
+- 공개용은 `KCHART_PRICE_SOURCE=fsc`(공공데이터포털 「금융위원회_주식시세정보」). 엔드포인트 버전은 `FSC_API_VER`(V3 기본, 2026-12-17 V2와 필드·값 동일 확인. 문제 시 V2, 비교는 `make fsc-compare`). 데이터는 2020-01-02부터.
 - 키는 `DATA_GO_KR_SERVICE_KEY`(일반 인증키 **Decoding**). 원천은 비수정 가격이라 `daily_price_raw` 에 쌓고,
   기준가(종가−vs)/전일종가로 조정 이벤트를 찾아 `daily_price`(수정주가)를 DB 안에서 계산한다.
 - naver·pykrx 는 개발·검증용. 공개 데이터에 섞지 않는다.
