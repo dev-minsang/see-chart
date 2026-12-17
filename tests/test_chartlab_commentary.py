@@ -172,3 +172,17 @@ def test_regime_entry_wording_allowed_but_trade_entry_banned():
     assert not [e for e in verify(ok, inp) if "금지" in e]
     bad = {"title": "가 진입 구간", "body": "가는 2026-12-15 진입 시점으로 보입니다. 종가는 6920원입니다."}
     assert any("진입" in e for e in verify(bad, inp))
+
+
+def test_openrouter_parse_and_chain(monkeypatch):
+    from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, OpenRouterClient, make_client
+    assert OpenRouterClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
+    assert OpenRouterClient._parse("no json") == {}
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "o")
+    assert isinstance(make_client(), OpenRouterClient)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "c")
+    c = make_client()
+    assert [type(x) for x in c.clients] == [GeminiClient, OpenRouterClient, ClaudeClient]
