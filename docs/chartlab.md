@@ -74,7 +74,7 @@ c = generate_commentary(inp, GeminiClient())        # GEMINI_API_KEY, GEMINI_MOD
 
 - **Claude (기본 `claude-haiku-5-5`, effort low)**: Gemini 무료 한도를 넘은 날에만 쓰는 유료 대체. 하루 40회를 전부 Haiku로 해도 월 $0.3 안팎. 해설 전용 워크스페이스에 지출 한도를 걸어 두세요. Opus·Sonnet은 안전 분류기 거절 시 서버 측 대체(`fallbacks="default"`)를 켭니다.
   더 아끼려면 `LLM_CLAUDE_MODEL=claude-sonnet-5-5`(월 $5~8) 또는 `claude-haiku-5-5`(월 $0.3).
-- **Gemini (기본 `gemini-3.8-flash`)**: 무료 구간이 있는 모델 중 종합 지능 지수가 가장 높음(low 52). 모델별 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 확인. Google AI Plus 구독은 API 크레딧 대상이 아닙니다. 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다(넣는 값은 공개 시세 지표뿐).
+- **Gemini (기본 `gemini-4-hydrogen`)**: 무료 구간이 있는 모델 중 종합 지능 지수가 가장 높음(low 52). 모델별 한도는 AI Studio(https://aistudio.google.com/rate-limit)에서 확인. Google AI Plus 구독은 API 크레딧 대상이 아닙니다. 무료 구간 입력·출력은 Google 제품 개선에 쓰일 수 있습니다(넣는 값은 공개 시세 지표뿐).
 - 환경변수 이름은 Claude Code 자체 변수(`CLAUDE_EFFORT` 등)와 겹치지 않게 `LLM_CLAUDE_*`를 씁니다.
 
 ## 남은 일
