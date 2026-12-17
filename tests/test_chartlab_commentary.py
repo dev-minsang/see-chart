@@ -98,7 +98,8 @@ def test_select_and_skip(inp):
 
 def test_make_client_selection(monkeypatch):
     from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, make_client
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL", "OPENROUTER_API_KEY"):
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL", "OPENROUTER_API_KEY",
+              "GROQ_API_KEY", "MISTRAL_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert make_client() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
@@ -175,15 +176,26 @@ def test_regime_entry_wording_allowed_but_trade_entry_banned():
     assert any("진입" in e for e in verify(bad, inp))
 
 
-def test_openrouter_parse_and_chain(monkeypatch):
-    from chartlab.commentary import ClaudeClient, FallbackClient, GeminiClient, OpenRouterClient, make_client
-    assert OpenRouterClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
-    assert OpenRouterClient._parse("no json") == {}
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER", "GEMINI_MODEL"):
+def test_compat_parse_and_chain(monkeypatch):
+    from chartlab.commentary import ClaudeClient, CompatClient, GeminiClient, make_client
+    assert CompatClient._parse('```json\n{"title": "a", "body": "b"}\n```') == {"title": "a", "body": "b"}
+    assert CompatClient._parse("no json") == {}
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY",
+              "LLM_PROVIDER", "GEMINI_MODEL"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("OPENROUTER_API_KEY", "o")
-    assert isinstance(make_client(), OpenRouterClient)
-    monkeypatch.setenv("GEMINI_API_KEY", "g")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "c")
+    monkeypatch.setenv("GROQ_API_KEY", "q")
     c = make_client()
-    assert [type(x) for x in c.clients] == [GeminiClient, GeminiClient, OpenRouterClient, ClaudeClient]
+    assert isinstance(c, CompatClient) and c.provider == "groq" and c.model == "openai/gpt-oss-120b"
+    for k in ("GEMINI_API_KEY", "MISTRAL_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.setenv(k, "x")
+    c = make_client()
+    assert [getattr(x, "provider", type(x).__name__) for x in c.clients] == [
+        "GeminiClient", "GeminiClient", "mistral", "groq", "openrouter", "ClaudeClient"]
+
+
+def test_compat_missing_key_skips(monkeypatch):
+    from chartlab.commentary import CompatClient, QuotaExceeded
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    import pytest
+    with pytest.raises(QuotaExceeded):
+        CompatClient(provider="mistral").generate("s", "u")

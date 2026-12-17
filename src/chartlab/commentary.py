@@ -347,20 +347,38 @@ class GeminiClient:
         raise RuntimeError("Gemini 호출 재시도 초과")
 
 
-@dataclass
-class OpenRouterClient:
-    """OpenRouter(OpenAI 호환 REST). 무료 모델은 이름 끝이 ':free'.
+# OpenAI 호환 무료 경로. (2026-12-17 결정, 성능·한도 기준: Gemini → Mistral → Groq → OpenRouter → Claude Haiku)
+#  - mistral: Mistral Large 무료(Experiment) 등급. 초당 1회·월 약 10억 토큰, 전화 인증 1회. 입력 학습 기본 사용(콘솔에서 끌 수 있음)
+#  - groq: gpt-oss-120b 무료. 분당 30회·하루 1,000회·모델별 하루 20만 토큰. 매우 빠름
+#  - openrouter: ':free' 모델. 분당 20회·하루 50회(크레딧 $10 구매 이력 있으면 1,000회). 목록이 자주 바뀜
+COMPAT = {
+    "mistral": {"url": "https://api.mistral.ai/v1/chat/completions", "key": "MISTRAL_API_KEY",
+                "model": "mistral-large-latest", "rpm": 30, "max_calls": 500, "extra": {}},
+    "groq": {"url": "https://api.groq.com/openai/v1/chat/completions", "key": "GROQ_API_KEY",
+             "model": "openai/gpt-oss-120b", "rpm": 20, "max_calls": 900, "extra": {"reasoning_effort": "low"}},
+    "openrouter": {"url": "https://openrouter.ai/api/v1/chat/completions", "key": "OPENROUTER_API_KEY",
+                   "model": "z-ai/glm-5.3:free", "rpm": 15, "max_calls": 45,
+                   "extra": {"reasoning": {"effort": "low", "exclude": True}}},
+}
 
-    무료 한도: 분당 20회, 하루 50회(크레딧을 $10 이상 산 적 있으면 1,000회). 한도는 계정 단위라 모델끼리 나눠 쓴다.
-    무료 모델은 예고 없이 빠질 수 있고, 일부 제공사는 입력을 학습에 쓴다(공개 시세 지표뿐이라 문제 없음).
-    """
-    model: str = field(default_factory=lambda: os.getenv("OPENROUTER_MODEL", "z-ai/glm-5.3:free"))
-    api_key: str | None = field(default_factory=lambda: os.getenv("OPENROUTER_API_KEY"))
-    rpm: int = field(default_factory=lambda: int(os.getenv("OPENROUTER_RPM", "15")))
-    max_calls: int = field(default_factory=lambda: int(os.getenv("OPENROUTER_MAX_CALLS", "45")))
-    url: str = "https://openrouter.ai/api/v1/chat/completions"
+
+@dataclass
+class CompatClient:
+    """OpenAI 호환 REST(Mistral·Groq·OpenRouter). 환경변수 {PROVIDER}_API_KEY, {PROVIDER}_MODEL, {PROVIDER}_RPM, {PROVIDER}_MAX_CALLS."""
+    provider: str = "openrouter"
+    model: str | None = None
+    api_key: str | None = None
+    rpm: int | None = None
+    max_calls: int | None = None
     _last: float = 0.0
     calls: int = 0
+
+    def __post_init__(self):
+        c, P = COMPAT[self.provider], self.provider.upper()
+        self.model = self.model or os.getenv(f"{P}_MODEL", c["model"])
+        self.api_key = self.api_key or os.getenv(c["key"])
+        self.rpm = self.rpm or int(os.getenv(f"{P}_RPM", c["rpm"]))
+        self.max_calls = self.max_calls or int(os.getenv(f"{P}_MAX_CALLS", c["max_calls"]))
 
     @staticmethod
     def _parse(text: str) -> dict:
@@ -373,6 +391,9 @@ class OpenRouterClient:
 
     def generate(self, system: str, user: str) -> dict:
         import requests
+        c = COMPAT[self.provider]
+        if not self.api_key:
+            raise QuotaExceeded(f"{c['key']} 없음")
         if self.calls >= self.max_calls:
             raise QuotaExceeded("배치 호출 상한 도달")
         body = {
@@ -381,34 +402,39 @@ class OpenRouterClient:
                          {"role": "user", "content": user}],
             "max_tokens": 1500, "temperature": 0.3,
             "response_format": {"type": "json_object"},
-            "reasoning": {"effort": "low", "exclude": True},
+            **c["extra"],
         }
-        headers = {"Authorization": f"Bearer {self.api_key}", "X-Title": "see-chart"}
+        headers = {"Authorization": f"Bearer {self.api_key}"}
         for attempt in range(4):
             wait = 60.0 / self.rpm - (time.monotonic() - self._last)
             if wait > 0:
                 time.sleep(wait)
             self._last = time.monotonic()
             self.calls += 1
-            r = requests.post(self.url, json=body, headers=headers, timeout=120)
+            r = requests.post(c["url"], json=body, headers=headers, timeout=120)
             if r.status_code == 429:
                 msg = r.text.lower()
-                if "per-day" in msg or "per day" in msg or r.headers.get("X-RateLimit-Remaining") == "0":
+                if any(k in msg for k in ("per-day", "per day", "tokens per day", "(tpd)", "(rpd)", "monthly")):
                     raise QuotaExceeded(r.text[:200])
-                log.warning("%s 분당 한도, %d초 대기", self.model, min(60, 5 * 2 ** attempt))
-                time.sleep(min(60, 5 * 2 ** attempt))
+                w = min(60, 5 * 2 ** attempt)
+                log.warning("%s 분당 한도, %d초 대기", self.model, w)
+                time.sleep(w)
                 continue
             if r.status_code >= 500:
                 time.sleep(min(60, 5 * 2 ** attempt))
                 continue
-            if r.status_code in (401, 402, 403, 404):  # 키 없음·잘못됨, 무료 모델 내려감: 오늘은 다음 단계로
-                raise QuotaExceeded(f"OpenRouter {r.status_code}: {r.text[:200]}")
+            if r.status_code in (401, 402, 403, 404):  # 키 없음·잘못됨, 모델 내려감: 오늘은 다음 단계로
+                raise QuotaExceeded(f"{self.provider} {r.status_code}: {r.text[:200]}")
             r.raise_for_status()
             data = r.json()
             if "error" in data:
                 raise RuntimeError(str(data["error"])[:200])
             return self._parse(data["choices"][0]["message"].get("content") or "")
-        raise RuntimeError("OpenRouter 호출 재시도 초과")
+        raise RuntimeError(f"{self.provider} 호출 재시도 초과")
+
+
+def OpenRouterClient(**kw) -> CompatClient:  # noqa: N802 (이전 이름 호환)
+    return CompatClient(provider="openrouter", **kw)
 
 
 @dataclass
@@ -483,22 +509,22 @@ class FallbackClient:
 
 
 def make_client() -> LLMClient | None:
-    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|openrouter|auto(기본).
+    """환경변수로 고른다. LLM_PROVIDER=claude|gemini|mistral|groq|openrouter|auto(기본).
 
-    auto: Gemini 무료 → OpenRouter 무료(OPENROUTER_API_KEY) → Claude 유료(기본 Haiku) 순서. 키가 있는 것만 쓴다.
+    auto: Gemini 무료 → Mistral 무료 → Groq 무료 → OpenRouter 무료 → Claude 유료(기본 Haiku). 키가 있는 것만 쓴다.
     둘 다 없으면 None(템플릿만). (2026-12-17 결정: Gemini 무료 + Haiku 유료)
     """
     prov = os.getenv("LLM_PROVIDER", "auto").lower()
     has_c, has_g = bool(os.getenv("ANTHROPIC_API_KEY")), bool(os.getenv("GEMINI_API_KEY"))
-    has_o = bool(os.getenv("OPENROUTER_API_KEY"))
-    if prov == "openrouter":
-        return OpenRouterClient() if has_o else None
+    if prov in COMPAT:
+        return CompatClient(provider=prov) if os.getenv(COMPAT[prov]["key"]) else None
     if prov == "claude":
         return ClaudeClient() if has_c else None
     if prov == "gemini":
         return GeminiClient(model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").split(",")[0].strip()) if has_g else None
     gems = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-4-hydrogen,gemini-3.8-flash").split(",") if m.strip()]
-    chain = ([GeminiClient(model=m) for m in gems] if has_g else []) + ([OpenRouterClient()] if has_o else []) \
+    chain = ([GeminiClient(model=m) for m in gems] if has_g else []) \
+        + [CompatClient(provider=p) for p in ("mistral", "groq", "openrouter") if os.getenv(COMPAT[p]["key"])] \
         + ([ClaudeClient()] if has_c else [])
     if not chain:
         return None
