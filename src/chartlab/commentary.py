@@ -457,7 +457,7 @@ class ClaudeClient:
     """
     model: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_MODEL", "claude-haiku-5-5"))
     max_calls: int = field(default_factory=lambda: int(os.getenv("LLM_CLAUDE_MAX_CALLS", "500")))
-    effort: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_EFFORT", "low"))
+    effort: str = field(default_factory=lambda: os.getenv("LLM_CLAUDE_EFFORT", "medium"))
     _client: object = None
     calls: int = 0
 
