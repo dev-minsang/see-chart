@@ -154,6 +154,24 @@ def pattern_view(p: dict, close: float | None, dates: list[dt.date] | None = Non
     }
 
 
+def data_source() -> dict:
+    """시세 출처 표기(화면 바닥글·차트 아래). 문구는 라이선스 검토 결론에 맞춰 환경변수로 바꾼다."""
+    import os
+    defaults = {
+        "fsc": ("금융위원회, 공공데이터포털",
+                "https://www.data.go.kr/data/15094808/openapi.do"),
+        "naver": ("네이버 금융 (개발용)", None),
+        "pykrx": ("한국거래소(KRX) (개발용)", None),
+    }
+    src = os.environ.get("KCHART_PRICE_SOURCE", "naver").lower()
+    name, url = defaults.get(src, (src, None))
+    return {
+        "name": os.environ.get("KCHART_DATA_SOURCE_NAME") or name,
+        "url": os.environ.get("KCHART_DATA_SOURCE_URL") or url,
+        "note": os.environ.get("KCHART_DATA_SOURCE_NOTE") or None,
+    }
+
+
 # ---------------------------------------------------------------- 본체
 def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool = False) -> dict:
     s = settings()
@@ -207,7 +225,7 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
             closes60[r["ticker"]].append(r["close"])
 
     rule_ver = next((st["rule_ver"] for st in stocks if st["rule_ver"]), None)
-    head = {"schema_ver": SCHEMA_VER, "rule_ver": rule_ver, "asof": as_of}
+    head = {"schema_ver": SCHEMA_VER, "rule_ver": rule_ver, "asof": as_of, "data_source": data_source()}
     by_t = {st["ticker"]: st for st in stocks}
     pats_by_t = defaultdict(list)
     for p in patterns:

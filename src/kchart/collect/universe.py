@@ -49,3 +49,29 @@ def refresh_master(conn, d: dt.date) -> int:
         if cur.rowcount:
             log.info("비활성 처리(상장폐지 추정): %s건", cur.rowcount)
     return n
+
+
+def refresh_master_fdr(conn, d: dt.date) -> int:
+    """KRX 로그인 없이: FinanceDataReader GitHub 캐시의 상장 목록(d 이전 가장 가까운 날).
+    kospi_regime.collect.kospi_common 이 이미 보통주만 남기므로 여기 들어오는 종목은 COMMON.
+    단, 목록 기준일이 d와 다르면(캐시 지연) 비활성 처리는 하지 않는다."""
+    from kospi_regime.collect import fetch_universe
+
+    u, asof = fetch_universe(d)
+    rows = []
+    for r in u.itertuples(index=False):
+        sec_type, reason = classify_security(r.ticker, r.name)   # 이중 확인
+        marcap = None if r.marcap != r.marcap else int(r.marcap)  # NaN 처리
+        rows.append((r.ticker, r.name, "KOSPI", sec_type, asof, 1, reason, marcap))
+    n = upsert(conn, "stock_master",
+               ["ticker", "name", "market", "sec_type", "last_seen_date", "is_active", "exclude_reason", "marcap"],
+               rows,
+               update_columns=["name", "sec_type", "last_seen_date", "is_active", "exclude_reason", "marcap"])
+    if asof == d or (d - asof).days <= 4:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE stock_master SET is_active = 0 WHERE last_seen_date < %s AND is_active = 1", (asof,))
+            if cur.rowcount:
+                log.info("비활성 처리(상장폐지 추정): %s건", cur.rowcount)
+    else:
+        log.warning("상장 목록 캐시가 %s 기준(요청 %s). 비활성 처리 생략", asof, d)
+    return n

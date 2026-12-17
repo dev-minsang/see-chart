@@ -71,3 +71,11 @@ def test_pattern_view_double_bottom():
     assert v["breakout"] == "UP" and v["days"] == 26
     assert [x["label"] for x in v["points"]] == ["저점", "고점", "저점"]
     assert v["lines"][0]["to"]["d"] == d[25]
+
+
+def test_tag_evidence_json_has_no_nan():
+    import json
+    import numpy as np
+    from kchart.classify import _evidence_json
+    out = _evidence_json({"a": np.float64("nan"), "b": np.float32(1.5), "c": float("inf")})
+    assert json.loads(out) == {"a": None, "b": 1.5, "c": None}

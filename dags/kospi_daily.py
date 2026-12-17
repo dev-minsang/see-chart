@@ -1,12 +1,16 @@
-"""코스피 일일 배치: 수집 → 적재(upsert) → 지표 → 판정 → 패턴 → 해설 → JSON 생성 → 배포.
+"""코스피 일일 배치: 새 거래일 적재 → (조정 종목 재계산) → 지표 → 판정 → 패턴 → 해설 → JSON → 배포.
 
-평일 18:00 KST 실행(장 마감 15:30 후 KRX 확정 데이터 반영 시간 여유).
-휴장일은 첫 태스크에서 단락(short-circuit)되어 나머지가 skipped 처리된다.
-분류·패턴·해설 로직은 kchart.classify / patterns / commentary 에 호출 자리만 있다.
+수집처는 KCHART_PRICE_SOURCE 로 고른다(kchart.collect.source).
+- fsc(공개용, 공공데이터포털 금융위 주식시세): 매일 14:00 KST. D일 데이터가 다음 영업일 13시 이후
+  올라오므로, 마지막 적재일 이후 비어 있는 거래일을 모두 따라잡는다.
+- naver / pykrx(개발·검증용): 평일 18:00 KST, 당일 장 마감 데이터.
+새 거래일이 없으면(휴장·미갱신) 첫 태스크에서 단락되어 나머지는 skipped.
+아래 태스크의 기준일(as_of)은 실행 시각이 아니라 이번에 적재한 마지막 거래일이다.
 """
 from __future__ import annotations
 
 import datetime as dt
+import os
 from pathlib import Path
 
 import pendulum
@@ -17,16 +21,21 @@ from _common import DEFAULT_ARGS, audited
 
 DAG_ID = "kospi_daily"
 SITE_DIR = Path("/opt/kchart/site")
+CRON = "0 14 * * *" if os.environ.get("KCHART_PRICE_SOURCE", "naver").lower() == "fsc" else "0 18 * * 1-5"
 
 
-def _td(logical_date) -> dt.date:
+def _run_date(logical_date) -> dt.date:
     from kchart.calendar import trade_date_of
     return trade_date_of(logical_date)
 
 
+def _d(s: str) -> dt.date:
+    return dt.date.fromisoformat(s)
+
+
 @dag(
     dag_id=DAG_ID,
-    schedule=CronTriggerTimetable("0 18 * * 1-5", timezone="Asia/Seoul"),
+    schedule=CronTriggerTimetable(CRON, timezone="Asia/Seoul"),
     start_date=pendulum.datetime(2026, 12, 1, tz="Asia/Seoul"),
     catchup=False,
     max_active_runs=1,
@@ -36,112 +45,96 @@ def _td(logical_date) -> dt.date:
 )
 def kospi_daily():
 
-    @task.short_circuit
-    def is_trading_day(logical_date=None) -> bool:
-        from kchart.collect import krx
-        return krx.is_trading_day(_td(logical_date))
-
     @task
-    def refresh_master(logical_date=None) -> int:
-        from kchart.collect.universe import refresh_master as run
-        d = _td(logical_date)
-        with audited(DAG_ID, "refresh_master", d) as (conn, res):
-            res["rows"] = run(conn, d)
-        return res["rows"]
-
-    @task
-    def load_ohlcv(logical_date=None) -> list[str]:
-        """하루치 upsert. 수정주가 이벤트가 감지된 종목 목록을 다음 태스크로 넘긴다."""
-        from kchart.collect.ohlcv import load_day
-        d = _td(logical_date)
-        with audited(DAG_ID, "load_ohlcv", d) as (conn, res):
-            out = load_day(conn, d)
-            if not out["trading_day"]:
-                raise RuntimeError(f"{d}: 영업일인데 일봉이 비어 있음(KRX 반영 지연?). 재시도")
+    def load_new(logical_date=None) -> dict:
+        """새 거래일 수집·적재(+종목 마스터). 조정 이벤트 종목 목록을 함께 넘긴다."""
+        from kchart.collect import source
+        run = _run_date(logical_date)
+        with audited(DAG_ID, "load_new", run) as (conn, res):
+            out = source.load_new(conn, run)
             res["rows"] = out["rows"]
-            res["note"] = f"adjusted={len(out['adjusted'])}"
-        return out["adjusted"]
+            res["status"] = "OK" if out["dates"] else "SKIP"
+            res["note"] = (f"src={source.name()} dates={[d.isoformat() for d in out['dates']]}"
+                           f" adjusted={len(out['adjusted'])} missing={len(out.get('missing', []))}")
+        return {"dates": [d.isoformat() for d in out["dates"]], "adjusted": out["adjusted"]}
+
+    @task.short_circuit
+    def has_new(batch: dict) -> bool:
+        return bool(batch["dates"])
 
     @task
-    def reload_adjusted(tickers: list[str], logical_date=None) -> list[str]:
-        """수정 이벤트 종목은 10년 이력을 수정주가로 다시 받아 덮어쓴다."""
+    def reload_adjusted(batch: dict) -> dict:
+        """조정 이벤트 종목은 이력 전체를 수정주가로 다시 맞춘다(fsc 는 DB 안에서 재계산)."""
         from kchart.calendar import years_ago
-        from kchart.collect.ohlcv import load_histories
+        from kchart.collect.source import load_histories
         from kchart.config import settings
-        d = _td(logical_date)
-        if not tickers:
-            return []
-        with audited(DAG_ID, "reload_adjusted", d) as (conn, res):
-            res["rows"] = load_histories(conn, tickers, years_ago(d, settings().history_years), d)
-            res["note"] = ",".join(tickers)[:400]
-        return tickers
+        as_of = _d(batch["dates"][-1])
+        if batch["adjusted"]:
+            with audited(DAG_ID, "reload_adjusted", as_of) as (conn, res):
+                res["rows"] = load_histories(conn, batch["adjusted"],
+                                             years_ago(as_of, settings().history_years), as_of)
+                res["note"] = ",".join(batch["adjusted"])[:400]
+        return batch
 
     @task
-    def indicators(logical_date=None) -> int:
+    def indicators(batch: dict) -> dict:
         from kchart import classify
-        d = _td(logical_date)
-        with audited(DAG_ID, "indicators", d) as (conn, res):
-            res["rows"] = classify.compute_indicators(conn, d)
-        return res["rows"]
+        as_of = _d(batch["dates"][-1])
+        with audited(DAG_ID, "indicators", as_of) as (conn, res):
+            res["rows"] = classify.compute_indicators(conn, as_of)
+        return batch
 
     @task
-    def classify_day(adjusted: list[str], logical_date=None) -> int:
-        """당일 판정 + 수정주가 재적재 종목은 전 구간 재판정."""
+    def classify_days(batch: dict) -> dict:
+        """새 거래일 판정(여러 날을 따라잡았으면 그 구간) + 조정 종목은 전 구간 재판정."""
         from kchart import classify
         from kchart.calendar import years_ago
         from kchart.config import settings
-        d = _td(logical_date)
-        with audited(DAG_ID, "classify_day", d) as (conn, res):
+        first, as_of = _d(batch["dates"][0]), _d(batch["dates"][-1])
+        with audited(DAG_ID, "classify_days", as_of) as (conn, res):
             n = 0
-            if adjusted:
-                n += classify.classify_range(conn, years_ago(d, settings().history_years), d, adjusted)
-            n += classify.classify_day(conn, d)
+            if batch["adjusted"]:
+                n += classify.classify_range(conn, years_ago(as_of, settings().history_years), as_of,
+                                             batch["adjusted"])
+            n += classify.classify_day(conn, as_of) if first == as_of else \
+                classify.classify_range(conn, first, as_of)
             res["rows"] = n
-        return n
+        return batch
 
     @task
-    def track_patterns(logical_date=None) -> int:
-        """전 종목 전체 이력 재계산(종목당 약 0.1초). 수정주가 재적재 종목도 자동 반영."""
+    def track_patterns(batch: dict) -> dict:
+        """전 종목 전체 이력 재계산(종목당 약 0.1초). 조정 종목도 자동 반영."""
         from kchart import patterns
-        d = _td(logical_date)
-        with audited(DAG_ID, "track_patterns", d) as (conn, res):
-            res["rows"] = patterns.track_day(conn, d)
-        return res["rows"]
+        as_of = _d(batch["dates"][-1])
+        with audited(DAG_ID, "track_patterns", as_of) as (conn, res):
+            res["rows"] = patterns.track_day(conn, as_of)
+        return batch
 
     @task
-    def commentary(logical_date=None) -> int:
+    def commentary(batch: dict) -> dict:
         from kchart import commentary as cm
-        d = _td(logical_date)
-        with audited(DAG_ID, "commentary", d) as (conn, res):
-            res["rows"] = cm.generate_day(conn, d)
-        return res["rows"]
+        with audited(DAG_ID, "commentary", _d(batch["dates"][-1])) as (conn, res):
+            res["rows"] = sum(cm.generate_day(conn, _d(x)) for x in batch["dates"])
+        return batch
 
     @task
-    def export_json(logical_date=None) -> dict:
+    def export_json(batch: dict) -> str:
         from kchart.export import export_all
-        d = _td(logical_date)
-        with audited(DAG_ID, "export_json", d) as (conn, res):
-            out = export_all(conn, d)
-            res["rows"] = out["stocks"]
-        return out
+        as_of = _d(batch["dates"][-1])
+        with audited(DAG_ID, "export_json", as_of) as (conn, res):
+            res["rows"] = export_all(conn, as_of)["stocks"]
+        return as_of.isoformat()
 
     @task
-    def publish(logical_date=None) -> dict:
+    def publish(as_of: str) -> dict:
         from kchart.deploy.publish import publish as run
-        return run(_td(logical_date), SITE_DIR)
+        return run(_d(as_of), SITE_DIR)
 
-    gate = is_trading_day()
-    master = refresh_master()
-    adjusted = load_ohlcv()
-    reloaded = reload_adjusted(adjusted)
-    ind = indicators()
-    cls = classify_day(reloaded)
-    pat = track_patterns()
-    com = commentary()
-    exp = export_json()
-
-    gate >> master >> adjusted
-    reloaded >> ind >> cls >> pat >> com >> exp >> publish()
+    batch = load_new()
+    gated = has_new(batch)
+    reloaded = reload_adjusted(batch)
+    gated >> reloaded
+    publish(export_json(commentary(track_patterns(classify_days(indicators(reloaded))))))
 
 
 kospi_daily()

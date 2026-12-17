@@ -1,11 +1,12 @@
 """10년 백필(수동 실행 전용).
 
-현재 KOSPI 상장 종목을 대상으로 기간 전체 수정주가를 종목별로 받아 적재하고,
+수집처(KCHART_PRICE_SOURCE)에 따라 fsc 는 날짜별 전 종목 원천을 받아 수정주가를 직접 계산하고,
+naver/pykrx 는 현재 KOSPI 상장 종목의 기간 전체 수정주가를 종목별로 받아 적재한 뒤,
 분류·패턴을 날짜 순서대로 전 구간 다시 판정한 뒤 JSON을 만든다.
 
 - 대상은 '현재 상장 종목'이다. 상장폐지 종목은 넣지 않는다(서비스가 현재 국면 진단이므로).
   패턴 성과 검증 등에서 생존 편향이 문제되면 별도 수집이 필요하다.
-- KRX 부담을 줄이려 배치 단위 매핑 태스크를 한 번에 하나만 돌린다(약 950종목, 수십 분~수 시간).
+- 원천 부담을 줄이려 매핑 태스크를 한 번에 하나만 돌린다. fsc 는 2주 단위 기간 조회라 2020년부터 약 180회 호출.
 - 실패한 배치만 Clear 해서 다시 돌리면 된다(upsert라 중복 적재 걱정 없음).
 
 실행 예: Trigger DAG w/ config → {"end_date": "2026-12-15", "years": 10}
@@ -56,32 +57,31 @@ def kospi_backfill():
 
     @task
     def plan(params=None) -> list[list[str]]:
-        from kchart.collect import krx
-        from kchart.collect.universe import refresh_master
+        """매핑 단위 만들기. fsc 는 날짜 묶음(하루 1회 호출로 전 종목), naver/pykrx 는 종목 묶음."""
+        from kchart.collect import source
         start, end = _range(params)
-        # end가 휴장일이어도 종목 목록은 받을 수 있게 직전 영업일 기준으로
         with audited(DAG_ID, "plan", end) as (conn, res):
-            refresh_master(conn, krx.nearest_trading_day(end))
-            conn.commit()
-            if params["tickers"]:
-                tickers = list(params["tickers"])
-            else:
-                with conn.cursor() as cur:
-                    cur.execute("SELECT ticker FROM stock_master"
-                                " WHERE is_active = 1 AND exclude_reason IS NULL ORDER BY ticker")
-                    tickers = [r["ticker"] for r in cur.fetchall()]
-            res["rows"] = len(tickers)
-            res["note"] = f"{start}~{end}"
-        size = int(params["batch_size"])
-        return [tickers[i:i + size] for i in range(0, len(tickers), size)]
+            units = source.plan_backfill(conn, start, end, list(params["tickers"]), int(params["batch_size"]))
+            res["rows"] = sum(len(u) for u in units)
+            res["note"] = f"src={source.name()} {start}~{end} units={len(units)}"
+        return units
 
     @task(max_active_tis_per_dagrun=1, retries=3)
-    def load_batch(tickers: list[str], params=None) -> int:
-        from kchart.collect.ohlcv import load_histories
+    def load_batch(unit: list[str], params=None) -> int:
+        from kchart.collect.source import load_backfill_unit
         start, end = _range(params)
         with audited(DAG_ID, "load_batch", end) as (conn, res):
-            res["rows"] = load_histories(conn, tickers, start, end)
-            res["note"] = f"{tickers[0]}..{tickers[-1]}"
+            res["rows"] = load_backfill_unit(conn, unit, start, end)
+            res["note"] = f"{unit[0]}..{unit[-1]}" if unit else None
+        return res["rows"]
+
+    @task
+    def finalize_prices(params=None) -> int:
+        """fsc: 원천 전체로 종목 마스터와 수정주가를 다시 만든다. 다른 수집처는 할 일 없음."""
+        from kchart.collect.source import finalize_backfill
+        _, end = _range(params)
+        with audited(DAG_ID, "finalize_prices", end) as (conn, res):
+            res["rows"] = finalize_backfill(conn, list(params["tickers"]) or None)
         return res["rows"]
 
     @task
@@ -124,10 +124,10 @@ def kospi_backfill():
         from kchart.deploy.publish import publish as run
         return run(dt.date.fromisoformat(out["as_of"]), SITE_DIR)
 
-    batches = plan()
-    loaded = load_batch.expand(tickers=batches)
+    units = plan()
+    loaded = load_batch.expand(unit=units)
     exp = export_json()
-    loaded >> classify_all() >> patterns_all() >> exp
+    loaded >> finalize_prices() >> classify_all() >> patterns_all() >> exp
     exp >> want_publish() >> publish(exp)
 
 
