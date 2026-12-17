@@ -1,9 +1,11 @@
-import { getJSON, mountChrome, setMeta, fail, esc, longDate, won, pct, badge, regimeMove, tagHtml, patHtml, sparkline, sparkVar,
-  REGIME, REGIME_ORDER, TAG, HOT_TAGS, PATTERN, ICON_SEARCH } from './common.js';
+// 홈: 결론(어제·지난주 대비 변화) → 국면 분포 → 국면 비중 흐름 → 국면이 바뀐 종목 → 오늘의 이벤트
+import { getJSON, mountChrome, setMeta, fail, esc, won, pct, badge, regimeMove, tagHtml, patHtml, sparkline, sparkVar,
+  daysText, asofLine, getWatch, starButton, bindStars, REGIME, REGIME_ORDER, REGIME_RANK, TAG, HOT_TAGS, PATTERN, STATUS } from './common.js';
+import { breadthHtml, bindBreadth, upShare } from './breadth.js';
 
 mountChrome('home');
 const app = document.getElementById('app');
-const state = { regime: null, tag: null, pattern: null, q: '', sort: 'default' };
+const WEEK = 5; // "지난주" = 5거래일 전
 
 try {
   const [sum, idx] = await Promise.all([getJSON('summary.json'), getJSON('stocks/index.json')]);
@@ -11,108 +13,127 @@ try {
   render(sum, idx.stocks);
 } catch (e) { fail(app, e); }
 
+// 결론 문장: 상승 쪽(대세 상승 + 상승 전환) 비중의 주간 변화가 2%p 이상이면 그 변화를, 아니면 비슷하다고 말한다.
+// 숫자만 바꿔 끼우는 고정 틀이라 LLM을 거치지 않는다. 과거 사실만 말하고 앞날은 말하지 않는다.
+export function headline(sum) {
+  const b = sum.breadth || [];
+  const now = b.at(-1), ago = b.length > WEEK ? b.at(-1 - WEEK) : null;
+  const total = sum.universe || 0;
+  const up = now ? upShare(now) : total ? ((sum.regime_counts.UP_STRONG || 0) + (sum.regime_counts.UP_TURN || 0)) / total * 100 : 0;
+  if (ago) {
+    const diff = up - upShare(ago);
+    if (Math.abs(diff) >= 2) return `상승 쪽 국면 종목이 ${up.toFixed(0)}%로, 지난주보다 ${Math.abs(diff).toFixed(0)}%p ${diff > 0 ? '늘었어요' : '줄었어요'}.`;
+    return `상승 쪽 국면 종목은 ${up.toFixed(0)}%로, 지난주와 비슷해요.`;
+  }
+  return `상승 쪽 국면 종목은 ${up.toFixed(0)}%예요.`;
+}
+
 function render(sum, all) {
   const total = sum.universe;
   const cnt = (k) => sum.regime_counts[k] || 0;
   const share = (k) => total ? (cnt(k) / total * 100) : 0;
-  const top = [...REGIME_ORDER].sort((a, b) => cnt(b) - cnt(a))[0];
-  const patTotal = (k) => Object.values(sum.pattern_counts[k] || {}).reduce((a, b) => a + b, 0);
+  const changed = sum.changes.filter((c) => c.changed ?? (c.prev_regime && c.prev_regime !== c.regime));
+  const events = sum.changes.filter((c) => c.tags?.length || c.patterns?.length);
+  const toUp = changed.filter((c) => REGIME_RANK[c.regime] < REGIME_RANK[c.prev_regime]).length;
+  const toDown = changed.length - toUp;
+  const patToday = (k) => events.filter((c) => c.patterns?.some((p) => p.pattern === k)).length;
   const tagKeys = Object.keys(TAG).filter((k) => sum.tag_counts[k] > 0).sort((a, b) => sum.tag_counts[b] - sum.tag_counts[a]);
-  const patKeys = Object.keys(PATTERN).filter((k) => patTotal(k) > 0);
+  const patKeys = Object.keys(PATTERN).filter((k) => patToday(k) > 0);
+  const state = { ev: null };
 
   app.innerHTML = `
   <section class="hero">
-    <div class="date-line"><span>${longDate(sum.asof)} · 장 마감 기준</span><span class="tag">예측·추천 아님 · 국면 진단만</span></div>
-    <h1>오늘 코스피는 <span class="hl" style="--hl:var(${REGIME[top].v})">${REGIME[top].ko}</span> 종목이 가장 많아요.</h1>
-    <p class="lede">보통주 ${total.toLocaleString()}종목의 일봉을 수치 규칙으로 분류했습니다. 오늘 국면이 바뀐 종목은 ${sum.regime_changed}개예요. 국면을 누르면 그 국면의 종목만 모아 볼 수 있고, 종목을 누르면 판정 근거와 해설을 볼 수 있어요.</p>
+    <div class="date-line"><span>${asofLine(sum)}</span><span class="tag">예측·추천 아님 · 국면 진단만</span></div>
+    <h1>${esc(headline(sum))}</h1>
+    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 분류했습니다. 오늘 국면이 바뀐 종목은 ${sum.regime_changed}개예요.</p>
   </section>
 
+  <div id="watch"></div>
+
   <div class="card dist">
-    <div class="dist-head"><strong>국면 분포</strong><span>보통주 ${total.toLocaleString()}종목 · 우선주·스팩·ETF·상장 120일 미만 제외</span></div>
+    <div class="dist-head"><strong>오늘의 국면 분포</strong><span>보통주 ${total.toLocaleString()}종목 · 우선주·스팩·ETF·상장 120일 미만 제외</span></div>
     <div class="dist-bar" role="group" aria-label="국면 분포">
-      ${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<button type="button" class="ph-${k}" data-regime="${k}" style="width:${share(k)}%" aria-label="${REGIME[k].ko} ${cnt(k)}종목" title="${REGIME[k].ko} ${cnt(k)}종목"><span class="dl">${REGIME[k].ko}</span> ${cnt(k)}</button>`).join('')}
+      ${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<a class="ph-${k}" href="stocks.html?regime=${k}" style="width:${share(k)}%" title="${REGIME[k].ko} ${cnt(k)}종목 보기"><span class="dl">${REGIME[k].ko}</span> ${cnt(k)}</a>`).join('')}
     </div>
-    <div class="dist-legend">${REGIME_ORDER.map((k) => `<span class="ph-${k}"><i></i>${REGIME[k].ko} <b class="num">${share(k).toFixed(1)}%</b></span>`).join('')}</div>
+    <div class="phase-grid">
+      ${REGIME_ORDER.map((k) => `
+      <a class="phase-card ph-${k}" href="stocks.html?regime=${k}">
+        <div class="pc-name">${REGIME[k].arrow} ${REGIME[k].ko}</div>
+        <div class="pc-count num">${cnt(k).toLocaleString()}<small>종목 · ${share(k).toFixed(1)}%</small></div>
+        <div class="pc-desc">${REGIME[k].desc}</div>
+      </a>`).join('')}
+    </div>
   </div>
 
-  <div class="phase-grid">
-    ${REGIME_ORDER.map((k) => `
-    <button type="button" class="phase-card ph-${k}" data-regime="${k}" aria-pressed="false">
-      <div class="pc-name">${REGIME[k].arrow} ${REGIME[k].ko}</div>
-      <div class="pc-count num">${cnt(k).toLocaleString()}<small>종목 · ${share(k).toFixed(1)}%</small></div>
-      <div class="pc-desc">${REGIME[k].desc}</div>
-    </button>`).join('')}
-  </div>
-
-  <div class="chips" style="margin:20px 0 4px">
-    <span class="lbl">오늘의 이벤트</span>
-    ${tagKeys.map((k) => `<button type="button" class="tag${HOT_TAGS.has(k) ? ' hot' : ''}" data-tag="${k}" aria-pressed="false">${TAG[k]}<span class="cnt">${sum.tag_counts[k]}</span></button>`).join('') || '<span class="small muted">오늘은 이벤트 태그가 없어요</span>'}
-  </div>
-  ${patKeys.length ? `<div class="chips" style="margin:8px 0 4px">
-    <span class="lbl">패턴</span>
-    ${patKeys.map((k) => `<button type="button" class="tag pat" data-pattern="${k}" aria-pressed="false">${PATTERN[k].ko}<span class="cnt">${patTotal(k)}</span></button>`).join('')}
-    <a href="patterns.html" class="small" style="margin-left:4px">패턴 탐색 →</a>
-  </div>` : ''}
+  <section class="card breadth">
+    <div class="dist-head"><strong>최근 ${(sum.breadth || []).length}거래일 국면 비중</strong><span>굵은 선 아래가 상승 쪽(대세 상승 + 상승 전환) 비중이에요</span></div>
+    ${breadthHtml(sum.breadth)}
+    <div class="dist-legend">${REGIME_ORDER.map((k) => `<span class="ph-${k}"><i></i>${REGIME[k].ko}</span>`).join('')}</div>
+  </section>
 
   <div class="list-tools">
-    <h2 id="list-h"></h2>
-    <div class="lsearch">${ICON_SEARCH}<label for="lq" class="sr">목록에서 종목 찾기</label><input id="lq" type="search" placeholder="종목명 검색" autocomplete="off"></div>
-    <label for="sort" class="sr">정렬</label>
-    <select id="sort"><option value="default">국면 전환 먼저</option><option value="regime">국면 순</option><option value="chg_desc">등락률 높은 순</option><option value="chg_asc">등락률 낮은 순</option><option value="name">이름 순</option></select>
+    <h2>국면이 바뀐 종목 <span class="num">${changed.length}</span></h2>
+    ${changed.length ? `<span class="small muted">상승 쪽으로 ${toUp} · 하락 쪽으로 ${toDown}</span>` : ''}
   </div>
   <div class="card stock-list">
-    <div class="stock-head"><span>종목</span><span>국면</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>한 줄 해설</span><span class="r">최근 60일</span></div>
-    <div id="rows"></div>
+    ${changed.length ? `<div class="stock-head"><span>종목</span><span>이전 → 지금</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>해설</span><span class="r">최근 60일</span></div>
+    ${changed.map(row).join('')}` : '<div class="empty">오늘은 국면이 바뀐 종목이 없어요. 아래 이벤트나 <a href="stocks.html">전체 종목</a>을 둘러보세요.</div>'}
   </div>
-  <p class="list-foot" id="list-foot"></p>`;
+  <p class="list-foot">해설은 국면이 바뀐 날에만 새로 씁니다. 종목을 누르면 판정 근거와 해설 전문을 볼 수 있어요.</p>
 
-  const byTicker = new Map(sum.changes.map((c) => [c.ticker, c]));
-  const rowsEl = document.getElementById('rows');
-  const order = Object.fromEntries(REGIME_ORDER.map((k, i) => [k, i]));
+  <div class="list-tools">
+    <h2>오늘의 이벤트 <span class="num" id="ev-n"></span></h2>
+  </div>
+  <div class="chips" style="margin:-4px 0 12px">
+    <button type="button" class="tag" data-ev="" aria-pressed="true">전체<span class="cnt">${events.length}</span></button>
+    ${tagKeys.map((k) => `<button type="button" class="tag${HOT_TAGS.has(k) ? ' hot' : ''}" data-ev="t:${k}" aria-pressed="false">${TAG[k]}<span class="cnt">${sum.tag_counts[k]}</span></button>`).join('')}
+    ${patKeys.map((k) => `<button type="button" class="tag pat" data-ev="p:${k}" aria-pressed="false">${PATTERN[k].ko}<span class="cnt">${patToday(k)}</span></button>`).join('')}
+  </div>
+  <div class="card stock-list" id="ev-list"></div>
+  <p class="list-foot">급등·신고가 같은 이벤트는 그날 일봉에서 확인된 사실입니다. 이후 방향을 뜻하지 않아요. <a href="patterns.html">패턴 탐색</a></p>`;
 
-  function rows() {
-    let list = state.regime
-      ? all.filter((s) => s.r === state.regime).map((s) => byTicker.get(s.t) || { ticker: s.t, name: s.n, regime: s.r, prev_regime: s.r, chg_pct: s.c, close: null, tags: [], patterns: [] })
-      : sum.changes;
-    if (state.tag) list = list.filter((c) => c.tags?.includes(state.tag));
-    if (state.pattern) list = list.filter((c) => c.patterns?.some((p) => p.pattern === state.pattern));
-    if (state.q) list = list.filter((c) => c.name.includes(state.q) || c.ticker.startsWith(state.q));
-    const S = {
-      regime: (a, b) => order[a.regime] - order[b.regime] || (b.chg_pct ?? 0) - (a.chg_pct ?? 0),
-      chg_desc: (a, b) => (b.chg_pct ?? -1e9) - (a.chg_pct ?? -1e9),
-      chg_asc: (a, b) => (a.chg_pct ?? 1e9) - (b.chg_pct ?? 1e9),
-      name: (a, b) => a.name.localeCompare(b.name, 'ko'),
-    }[state.sort];
-    if (S) list = [...list].sort(S);
-
-    const label = state.regime ? `${REGIME[state.regime].ko} 종목` : '오늘 국면 전환·이벤트 종목';
-    document.getElementById('list-h').textContent = `${label} (${list.length})`;
-    document.getElementById('list-foot').textContent = state.regime
-      ? '국면별 목록에는 오늘 이벤트가 없는 종목도 들어 있습니다. 행을 누르면 상세 진단으로 이동해요.'
-      : '오늘 국면이 바뀌었거나 이벤트·패턴 상태가 바뀐 종목입니다. 위의 국면 카드를 누르면 그 국면 전체를 볼 수 있어요.';
-    rowsEl.innerHTML = list.length ? list.map((c) => `
+  function row(c) {
+    return `
       <a class="stock-row" href="stock.html?t=${c.ticker}">
         <span class="c-name s-name">${esc(c.name)}<span class="code">${c.ticker}</span></span>
-        <span class="c-badge">${regimeMove(c.prev_regime, c.regime)}</span>
+        <span class="c-badge">${c.changed ? regimeMove(c.prev_regime, c.regime) : `<span class="move">${badge(c.regime)}<span class="keep">${daysText(c.days)}</span></span>`}</span>
         <span class="c-price s-price num">${c.close != null ? `${won(c.close)}원` : ''}</span>
         <span class="c-chg s-chg">${pct(c.chg_pct)}</span>
         <span class="c-tags s-tags">${(c.tags || []).map(tagHtml).join('')}${(c.patterns || []).map(patHtml).join('')}${!(c.tags?.length || c.patterns?.length) ? '<span class="flat">—</span>' : ''}</span>
         <span class="c-hl s-hl">${esc(c.headline || '')}</span>
         <span class="c-spark">${sparkline(c.spark60, { v: sparkVar(c.regime, c.chg_pct) })}</span>
-      </a>`).join('') : '<div class="empty">조건에 맞는 종목이 없습니다.</div>';
+      </a>`;
   }
 
-  const syncPressed = () => {
-    app.querySelectorAll('.phase-card').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.regime === state.regime)));
-    app.querySelectorAll('.dist-bar button').forEach((b) => b.classList.toggle('dim', !!state.regime && b.dataset.regime !== state.regime));
-    app.querySelectorAll('[data-tag]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tag === state.tag)));
-    app.querySelectorAll('[data-pattern]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pattern === state.pattern)));
+  function evRows() {
+    let list = events;
+    if (state.ev?.startsWith('t:')) list = list.filter((c) => c.tags?.includes(state.ev.slice(2)));
+    if (state.ev?.startsWith('p:')) list = list.filter((c) => c.patterns?.some((p) => p.pattern === state.ev.slice(2)));
+    document.getElementById('ev-n').textContent = list.length;
+    document.getElementById('ev-list').innerHTML = list.length
+      ? `<div class="stock-head"><span>종목</span><span>현재 국면</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>해설</span><span class="r">최근 60일</span></div>${list.map(row).join('')}`
+      : '<div class="empty">오늘은 이벤트가 붙은 종목이 없어요.</div>';
+  }
+  app.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', () => {
+    state.ev = b.dataset.ev || null;
+    app.querySelectorAll('[data-ev]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    evRows();
+  }));
+  evRows();
+  bindBreadth(app, sum.breadth || []);
+
+  // 내 종목: 담아 둔 종목이 있을 때만 맨 위에 보인다
+  const byT = new Map(all.map((s) => [s.t, s]));
+  const drawWatch = () => {
+    const mine = getWatch().map((t) => byT.get(t)).filter(Boolean);
+    const box = document.getElementById('watch');
+    if (!mine.length) { box.innerHTML = ''; return; }
+    const moved = mine.filter((s) => s.d === 1).length;
+    box.innerHTML = `<section class="card watch">
+      <div class="dist-head"><strong>내 종목 ${mine.length}개${moved ? ` 중 ${moved}개 오늘 국면이 바뀌었어요` : ''}</strong><span>이 브라우저에만 저장돼요</span></div>
+      <div class="watch-row">${mine.map((s) => `<a class="watch-item${s.d === 1 ? ' moved' : ''}" href="stock.html?t=${s.t}"><span class="w-name">${esc(s.n)}</span>${badge(s.r)}<span class="w-days">${daysText(s.d)}</span>${starButton(s.t, s.n)}</a>`).join('')}</div>
+    </section>`;
   };
-  const toggle = (key, val) => { state[key] = state[key] === val ? null : val; syncPressed(); rows(); };
-  app.querySelectorAll('[data-regime]').forEach((b) => b.addEventListener('click', () => toggle('regime', b.dataset.regime)));
-  app.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => toggle('tag', b.dataset.tag)));
-  app.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => toggle('pattern', b.dataset.pattern)));
-  document.getElementById('lq').addEventListener('input', (e) => { state.q = e.target.value.trim(); rows(); });
-  document.getElementById('sort').addEventListener('change', (e) => { state.sort = e.target.value; rows(); });
-  rows();
+  drawWatch();
+  bindStars(document.getElementById('watch'), drawWatch);
 }

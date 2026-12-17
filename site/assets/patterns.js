@@ -55,11 +55,17 @@ function render(data) {
     </aside>
   </div>`;
 
+  // 기본 필터: 오늘 완성된 종목이 있으면 "완성", 없으면 "전체". 무효는 늘 맨 아래
+  const autoStatus = () => {
+    state.status = (P[state.pattern] || []).some((x) => x.today && x.status === 'CONFIRMED') ? 'CONFIRMED' : '';
+    app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === state.status)));
+  };
   const draw = () => {
     const name = PATTERN[state.pattern].ko;
     let list = P[state.pattern] || [];
     if (state.status) list = list.filter((x) => x.status === state.status);
-    list = [...list].sort((a, b) => (b.today - a.today) || a.status.localeCompare(b.status));
+    const ord = { CONFIRMED: 0, FORMING: 1, INVALID: 2 };
+    list = [...list].sort((a, b) => (ord[a.status] === 2) - (ord[b.status] === 2) || (b.today - a.today) || ord[a.status] - ord[b.status]);
     document.getElementById('pl-h').textContent = `${name} 종목 (${list.length})`;
     document.getElementById('rule-h').textContent = `${name} 판정 기준`;
     document.getElementById('rules').innerHTML = RULES[state.pattern].map((r) => `<li>${r}</li>`).join('');
@@ -79,6 +85,7 @@ function render(data) {
   app.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
     state.pattern = b.dataset.p; history.replaceState(null, '', `#${state.pattern}`);
     app.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    autoStatus();
     draw();
   }));
   app.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
@@ -86,5 +93,6 @@ function render(data) {
     app.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     draw();
   }));
+  autoStatus();
   draw();
 }

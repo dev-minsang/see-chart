@@ -5,7 +5,7 @@ import pytest
 
 from kchart.collect.ohlcv import detect_adjustments, to_rows
 from kchart.collect.universe import classify_security
-from kchart.export.json_export import pattern_view, regime_history, spark
+from kchart.export.json_export import breadth_series, pattern_view, pos52, regime_history, run_days, spark
 
 
 @pytest.mark.parametrize("ticker,name,expected", [
@@ -71,3 +71,37 @@ def test_pattern_view_double_bottom():
     assert v["breakout"] == "UP" and v["days"] == 26
     assert [x["label"] for x in v["points"]] == ["저점", "고점", "저점"]
     assert v["lines"][0]["to"]["d"] == d[25]
+
+
+def test_tag_evidence_json_has_no_nan():
+    import json
+    import numpy as np
+    from kchart.classify import _evidence_json
+    out = _evidence_json({"a": np.float64("nan"), "b": np.float32(1.5), "c": float("inf")})
+    assert json.loads(out) == {"a": None, "b": 1.5, "c": None}
+
+
+def test_run_days_counts_trailing_regime():
+    assert run_days(["RANGE", "UP_TURN", "UP_TURN", "UP_TURN"]) == 3
+    assert run_days(["UP_TURN"]) == 1
+    assert run_days([]) == 0
+    assert run_days(["RANGE", None]) == 0
+
+
+def test_breadth_series_fills_missing_regimes_and_sorts():
+    import datetime as dt
+    d1, d2 = dt.date(2026, 12, 14), dt.date(2026, 12, 15)
+    rows = [{"trade_date": d2, "regime": "RANGE", "n": 3}, {"trade_date": d1, "regime": "UP_TURN", "n": 2},
+            {"trade_date": d2, "regime": "UP_STRONG", "n": 1}, {"trade_date": d2, "regime": None, "n": 9}]
+    out = breadth_series(rows)
+    assert [x["d"] for x in out] == [d1, d2]
+    assert out[0] == {"d": d1, "UP_STRONG": 0, "UP_TURN": 2, "RANGE": 0, "DOWN_TURN": 0, "DOWN_STRONG": 0}
+    assert out[1]["RANGE"] == 3 and out[1]["UP_STRONG"] == 1
+
+
+def test_pos52_clamps_and_handles_missing():
+    assert pos52(150, 100, 200) == 50.0
+    assert pos52(250, 100, 200) == 100.0
+    assert pos52(50, 100, 200) == 0.0
+    assert pos52(None, 100, 200) is None
+    assert pos52(150, 200, 200) is None

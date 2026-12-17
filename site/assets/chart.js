@@ -5,12 +5,14 @@ import { createChart, CandlestickSeries, HistogramSeries, LineSeries, LineStyle,
 import { REGIME, won, cssVar } from './common.js';
 
 export const MA = { ma20: '#f79009', ma60: '#7a5af8', ma120: '#12b76a' };
+const MA_LABEL = { ma20: '20일', ma60: '60일', ma120: '120일' };
 const FONT = 'Pretendard Variable, Pretendard, -apple-system, system-ui, sans-serif';
 const alpha = (hex, a) => /^#[0-9a-f]{6}$/i.test(hex) ? hex + Math.round(a * 255).toString(16).padStart(2, '0') : hex;
 
 export class CandleChart {
-  constructor(box, s, { patterns = [] } = {}) {
-    this.box = box; this.s = s; this.patterns = patterns;
+  // notes: 국면 전환 주석 [{d, regime, text}] — 범례 대신 그날 캔들 위에 직접 붙인다
+  constructor(box, s, { patterns = [], notes = [] } = {}) {
+    this.box = box; this.s = s; this.patterns = patterns; this.notes = notes;
     this.tip = document.createElement('div'); this.tip.className = 'chart-tip';
     box.append(this.tip);
     box.setAttribute('role', 'img');
@@ -37,7 +39,7 @@ export class CandleChart {
     this.vol = this.chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'volume' } });
     this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.78, bottom: 0.045 }, visible: false });
     this.ma = Object.fromEntries(Object.entries(MA).map(([k, color]) => [k, this.chart.addSeries(LineSeries, {
-      color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })]));
+      color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, title: MA_LABEL[k], crosshairMarkerVisible: false })]));
     this.candle = this.chart.addSeries(CandlestickSeries, { borderVisible: false, priceLineVisible: false });
 
     for (const [k, ser] of Object.entries(this.ma)) {
@@ -78,11 +80,15 @@ export class CandleChart {
         out.push({ time: q.d, position: low ? 'belowBar' : 'aboveBar', shape: 'circle', color: col, text: q.label || '', size: 0.8 });
       }
     }
+    for (const n of this.notes) {
+      if (!this.idx.has(n.d)) continue;
+      out.push({ time: n.d, position: 'aboveBar', shape: 'arrowDown', color: cssVar(REGIME[n.regime]?.v || '--ink-3'), text: n.text, size: 0.7 });
+    }
     return out.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   }
 
   drawPatterns() {
-    if (!this.patterns.length) return;
+    if (!this.patterns.length && !this.notes.length) return;
     this.markers = createSeriesMarkers(this.candle, this.markerData());
     for (const p of this.patterns) {
       for (const ln of p.lines || []) {

@@ -1,4 +1,14 @@
-# 화면용 JSON 스키마 v1
+# 화면용 JSON 스키마 v2
+
+v2(2026-12-17)는 v1에 필드만 더했습니다. v1 필드는 그대로라 예전 화면도 읽을 수 있습니다.
+
+| 파일 | 더한 필드 | 화면 |
+| --- | --- | --- |
+| `summary.json` | `breadth`: 최근 60거래일 `[{d, UP_STRONG, UP_TURN, RANGE, DOWN_TURN, DOWN_STRONG}]` 날짜순 종목 수 | 홈 결론 문장(상승 쪽 비중의 5거래일 전 대비 변화), 국면 비중 흐름 그래프 |
+| `summary.json` | `changes[].changed`(오늘 국면 전환 여부), `changes[].days`(국면 지속 거래일) | 홈의 "국면이 바뀐 종목"과 "오늘의 이벤트" 분리 |
+| `stocks/index.json` | 종목별 `cl` 종가, `d` 국면 지속 거래일, `s` 국면 시작일, `p52` 52주 저점~고점 위치(0~100), `tg` 오늘 태그 | 전체 종목 화면(목록·국면 지도), 홈 내 종목 |
+| `stocks/{ticker}.json` | `regime.days`. `commentary`는 오늘 것이 없으면 현재 국면이 시작된 뒤 가장 최근의 검증된 해설이고 `commentary.today`(bool)로 구분 | 종목 화면 해설 상시 노출 |
+
 
 배치(Airflow)가 MariaDB의 `daily_regime`, `daily_tag`, `pattern_track`에서 매일 장 마감 뒤 만들어 `site/data/`에 쓰는 파일입니다. 화면은 이 파일만 읽고, API 서버는 없습니다.
 

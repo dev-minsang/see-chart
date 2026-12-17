@@ -30,6 +30,13 @@ const PAT = {
   TRIANGLE: '고점은 낮아지고 저점은 높아지다 한쪽으로 벗어나면 완성',
 };
 
+// 규칙 변경 이력(최신순): [버전, 날짜, 바뀐 점, 검증]
+const CHANGELOG = [
+  ['v0.2', '2026.12.16', '대세 국면에 들어갈 때 200일선 방향과 52주 가격 위치도 함께 보도록 했습니다. 국면은 최소 10거래일 유지하고, 하루 ±10% 움직인 날은 바로 바꿉니다. 전환 국면이 60거래일 이어지면 대세 국면으로 올립니다. 이벤트 태그에 상승 갭·하락 갭을 더했습니다.',
+    '코스피 보통주 780종목을 2020년부터 다시 분류. 무작위 50종목을 차트와 눈으로 대조해 47종목이 납득할 만하다고 판단'],
+  ['v0.1', '2026.12.15', '첫 규칙. 이동평균선 배열·기울기와 ADX로 5개 국면, 8개 이벤트 태그, 4개 패턴을 정했습니다.', '샘플 차트로 모양 확인'],
+];
+
 function render(sum) {
   const src = sum?.data_source?.name ? esc(sum.data_source.name) : '공공 시세 데이터';
   app.innerHTML = `
@@ -55,7 +62,7 @@ function render(sum) {
     ${REGIME_ORDER.map((k) => `<div class="pt-row"><span>${badge(k)}</span><p>${RULE[k][0]}</p><span class="rule">${RULE[k][1]}</span></div>`).join('')}
   </div>
 
-  <h2 class="sec-title" id="tags">2단 · 이벤트 태그 8가지</h2>
+  <h2 class="sec-title" id="tags">2단 · 이벤트 태그 ${Object.keys(TAGS).length}가지</h2>
   <p class="sec-sub">앞의 다섯 개는 그날에만 붙고, 눌림목과 기술적 반등은 조건이 이어지는 동안 유지됩니다.</p>
   <div class="card ptable">
     <div class="pt-row head"><span>태그</span><span>판정 조건</span><span>붙는 국면</span></div>
@@ -81,6 +88,13 @@ function render(sum) {
       .map(([t, d], i, a) => `<div class="pipe"><div class="p-no">${i + 1}</div><strong>${t}</strong><span>${d}</span></div>${i < a.length - 1 ? '<span class="pipe-arrow" aria-hidden="true">→</span>' : ''}`).join('')}
   </div>
   <div class="card exclude"><span aria-hidden="true" style="font-weight:800;color:var(--up)">⊘</span><span><strong>대상에서 빼는 종목</strong> · 우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않습니다. 차트 길이가 짧으면 이동평균선 자체가 의미를 잃기 때문이에요.</span></div>
+  <h2 class="sec-title" id="changelog">규칙이 바뀐 기록</h2>
+  <p class="sec-sub">규칙을 바꾸면 전체 기간을 새 규칙으로 다시 분류하고 여기에 남깁니다. 화면의 국면은 모두 현재 규칙 기준이에요.</p>
+  <div class="card ptable">
+    <div class="pt-row head"><span>버전</span><span>바뀐 점</span><span>검증</span></div>
+    ${CHANGELOG.map(([v, d, what, check]) => `<div class="pt-row"><span><b>${v}</b><br><span class="small" style="color:var(--ink-3)">${d}</span></span><p>${what}</p><span class="rule">${check}</span></div>`).join('')}
+  </div>
+
   <p class="small" style="color:var(--ink-3);margin-top:14px">ATR은 최근 14일 평균 변동폭입니다. 종목마다 다른 변동성을 같은 잣대로 보려고 모든 임계값을 ATR 배수로 적습니다.</p>`;
 }
 

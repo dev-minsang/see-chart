@@ -154,6 +154,7 @@ TAG_MARK = {
     "SURGE": ("^", "#d62728"), "PLUNGE": ("v", "#1f5fbf"), "VOL_SPIKE": ("*", "#9467bd"),
     "HIGH_52W": ("P", "#e377c2"), "LOW_52W": ("X", "#17becf"), "BOX_BREAK": ("D", "#ff7f0e"),
     "PULLBACK": ("o", "#2ca02c"), "REBOUND": ("s", "#8c564b"),
+    "GAP_UP": (">", "#bcbd22"), "GAP_DOWN": ("<", "#7f7f7f"),
 }
 
 
@@ -187,7 +188,7 @@ def plot_ticker(r: pd.DataFrame, title: str, path: Path, zoom_days: int = 500):
         on = z[z[t]]
         if on.empty:
             continue
-        m, c = TAG_MARK[t]
+        m, c = TAG_MARK.get(t, (".", "#333333"))
         y = on["low"] - span * (1 + i % 3) if t in ("PLUNGE", "LOW_52W", "REBOUND", "PULLBACK") else on["high"] + span * (1 + i % 3)
         ax1.scatter(on.index, y, marker=m, color=c, s=28, label=TAG_KO[t], zorder=5)
     ax1.set_title(f"최근 {len(z)}거래일 국면·태그", loc="left", fontsize=11)

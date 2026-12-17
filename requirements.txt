@@ -6,3 +6,5 @@ requests
 sqlalchemy
 pykrx
 google-genai
+anthropic>=2
+matplotlib

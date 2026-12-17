@@ -1,6 +1,12 @@
 /data/*
   Cache-Control: public, max-age=300, must-revalidate
 
+/s/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
 /assets/*
   Cache-Control: public, max-age=3600
 
