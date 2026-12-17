@@ -1,4 +1,4 @@
-# 24GB VM에서 Airflow와 같이 쓰는 기준. 데이터는 수 GB 수준.
+# 12GB VM(Always Free 2 OCPU/12GB)에서 Airflow와 같이 쓰는 기준. 데이터는 수 GB 수준.
 [mysqld]
 innodb_buffer_pool_size = 1G   # 7년치 약 160만 행이라 충분. VM에서 여유 있으면 늘림
 innodb_log_file_size = 256M

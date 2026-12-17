@@ -108,7 +108,7 @@ MariaDB 버퍼풀은 `docker/mariadb/conf.d/kchart.cnf` 에서 VM 메모리에 �
 
 ## 서버 (Oracle Cloud 상시 무료 ARM)
 
-1. VM.Standard.A1.Flex(4 OCPU / 24GB, Ubuntu 24.04) 생성, 보안 목록은 22번만 개방
+1. VM.Standard.A1.Flex(**2 OCPU / 12GB**, Ubuntu 24.04) 생성. 2026년 Always Free 한도가 4/24에서 2/12로 줄었다(Oracle 문서 Always Free Resources). 이 구성(Airflow 4 + Postgres + MariaDB 버퍼풀 1GB)은 맥에서 6GB 안에서 돌았으므로 12GB면 충분, 보안 목록은 22번만 개방
 2. `ssh ubuntu@<IP> 'bash -s' < scripts/oci_bootstrap.sh`
 3. VM에서 `git clone` 후 `cp .env.example .env` 하고 값 채우기 (비밀번호는 영숫자만)
 4. `cd docker && docker compose up -d --build`

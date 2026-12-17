@@ -1,4 +1,4 @@
-# Oracle Cloud Always Free ARM(A1.Flex 4 OCPU / 24GB) 한 대에 올리는 구성
+# Oracle Cloud Always Free ARM(A1.Flex 2 OCPU / 12GB, 2026년 한도) 한 대에 올리는 구성
 #  - Airflow 3.4 LocalExecutor (Celery/Redis 없음)
 #  - Airflow 메타DB: Postgres (Airflow는 MariaDB를 메타DB로 공식 지원하지 않음)
 #  - 서비스 데이터: MariaDB 11.8 LTS
