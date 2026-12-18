@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import re
 import time
 
 import pandas as pd
@@ -55,6 +56,11 @@ def _key() -> str:
     if not k:
         raise RuntimeError("DATA_GO_KR_SERVICE_KEY 미설정 (공공데이터포털 인증키)")
     return unquote(k) if "%" in k else k
+
+
+def redact(text) -> str:
+    """예외·로그 문자열에서 인증키를 가린다. requests 예외 메시지에는 요청 주소(serviceKey 포함)가 들어간다."""
+    return re.sub(r"(?i)(servicekey=)[^&\s'\"]+", r"\1***", str(text))
 
 
 def _num(v, cast=float):
@@ -111,7 +117,7 @@ def _fetch(cond: dict, session, market: str, rows: int, url: str | None = None) 
             except (requests.RequestException, ValueError) as e:
                 if attempt == 2:
                     raise
-                log.warning("FSC %s p%s 실패(%s/3): %s", cond, page, attempt + 1, e)
+                log.warning("FSC %s p%s 실패(%s/3): %s", cond, page, attempt + 1, redact(e))
                 time.sleep(3 * (attempt + 1))
         out += items
         if page * rows >= total or not items:

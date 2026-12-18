@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 SCHEMA_VER = 2                 # v2: breadth, 국면 지속일, 전체 종목 필드, 현재 국면 해설
 BREADTH_DAYS = 60
+INDEX_DAYS = 260        # 첫 화면 지수 차트: 최근 약 1년
 REGIME_CODES = ("UP_STRONG", "UP_TURN", "RANGE", "DOWN_TURN", "DOWN_STRONG")
 PATTERN_KEEP_DAYS = 5          # 완성·무효 패턴을 patterns.json 에 남기는 거래일 수
 FEATURED_TOP_N = 50          # 첫 화면 예시 종목 후보: 시가총액 상위 n개
@@ -266,6 +267,15 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
         for r in cur.fetchall():
             closes60[r["ticker"]].append(r["close"])
 
+        try:   # 지수 테이블이 없거나 비어 있어도 나머지 내보내기는 계속한다
+            cur.execute("""SELECT trade_date, close, change_pct FROM market_index_daily
+                            WHERE index_name = 'KOSPI' AND trade_date <= %s
+                            ORDER BY trade_date DESC LIMIT %s""", (as_of, INDEX_DAYS))
+            index_rows = sorted(cur.fetchall(), key=lambda r: r["trade_date"])
+        except Exception as e:     # noqa: BLE001 - 테이블이 아직 없을 수 있다(sql/003 미적용)
+            log.warning("지수 조회 실패(index.json 생략): %s", e)
+            index_rows = []
+
     rule_ver = next((st["rule_ver"] for st in stocks if st["rule_ver"]), None)
     head = {"schema_ver": SCHEMA_VER, "rule_ver": rule_ver, "asof": as_of, "data_source": data_source()}
     by_t = {st["ticker"]: st for st in stocks}
@@ -405,6 +415,13 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
             featured = {"ticker": st["ticker"], "name": st["name"], "title": c["title"], "body": c["body"]}
             break
 
+    if index_rows:
+        _dump(tmp / "index.json", {
+            "schema_ver": SCHEMA_VER, "asof": index_rows[-1]["trade_date"], "name": "코스피",
+            "data_source": data_source(),
+            "d": [r["trade_date"] for r in index_rows],
+            "c": [_f(r["close"], 2) for r in index_rows],
+            "chg": _f(index_rows[-1]["change_pct"], 2)})
     _dump(tmp / "summary.json", {
         **head, "generated_at": dt.datetime.now(KST).isoformat(timespec="seconds"), "sample": sample,
         "universe": sum(1 for st in stocks if (st["regime"] or "NA") != "NA"),
@@ -443,4 +460,5 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
     else:
         tmp.rename(final)
     log.info("JSON 생성: %s종목, 기준일 %s", len(stocks), as_of)
-    return {"stocks": len(stocks), "patterns": len(patterns), "changes": len(changes), "path": str(final)}
+    return {"stocks": len(stocks), "patterns": len(patterns), "changes": len(changes), "path": str(final),
+            "index_days": len(index_rows)}

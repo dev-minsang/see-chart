@@ -178,3 +178,16 @@ a.pt-item:hover{background:var(--surface-2)}
 .all-list,.stock-list{padding:4px}
 .more-btn{border-radius:10px;border:1px solid var(--line-strong);background:var(--surface)}
 .land-rg-list .rg-n{font-weight:800}
+
+/* 랜딩: 코스피 지수 차트 */
+.land-index{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;margin-top:12px}
+.ix-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.land-index h2{font-size:20px;font-weight:800}
+.ix-now{display:flex;align-items:baseline;gap:12px;margin-top:6px}
+.ix-val{font-size:32px;font-weight:800;letter-spacing:-.02em}
+.ix-now .num{font-size:17px;font-weight:700}
+.ix-now .ix-val{font-size:32px}
+.ix-chart{margin-top:14px}
+.ix-chart svg{display:block;max-width:100%}
+.land-index p.small{margin:4px 0 0}
+.ix-chart{margin-top:6px}

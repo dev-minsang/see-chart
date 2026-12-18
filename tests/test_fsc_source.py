@@ -117,3 +117,21 @@ def test_price_url_version(monkeypatch):
     import pytest
     with pytest.raises(ValueError):
         fsc.price_url("V9")
+
+
+def test_index_parse_items():
+    from kchart.collect.fsc_index import parse_items as parse_index
+    items = [{"basDt": "20261217", "idxNm": "코스피", "clpr": "2,710.55", "vs": "-12.30", "fltRt": "-0.45",
+              "mkp": "2,720.00", "hipr": "2,725.10", "lopr": "2,700.00", "trqu": "350,000,000", "trPrc": "9000000000000"},
+             {"basDt": "20261217", "idxNm": "코스닥", "clpr": "800.1"},     # 다른 지수는 건너뜀
+             {"basDt": "20261216", "idxNm": "코스피", "clpr": ""}]          # 종가 없음도 건너뜀
+    (r,) = parse_index(items)
+    assert r[0] == "KOSPI" and r[1] == dt.date(2026, 12, 17) and r[5] == 2710.55
+    assert r[6] == -12.3 and r[7] == -0.45 and r[8] == 350_000_000
+
+
+def test_redact_service_key():
+    from kchart.collect.fsc import redact
+    msg = "400 Bad Request for url: https://x/y?serviceKey=abc%2Bdef%3D%3D&resultType=json&idxNm=a"
+    out = redact(msg)
+    assert "abc" not in out and "serviceKey=***&resultType=json" in out

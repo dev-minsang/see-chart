@@ -408,11 +408,13 @@ def main():
     pattern_items = {k: [] for k in PATTERNS}
     featured = None
     breadth: dict[str, dict[str, int]] = {}
+    norm_closes = []   # 샘플 지수: 가상 종목 종가를 첫날 기준으로 맞춰 평균
 
     for i, name in enumerate(NAMES):
         ticker = f"{(i + 1) * 10:06d}"
         ser = make_series(i, dates, rng)
         df = classify(indicators(ser.df))
+        norm_closes.append(df["c"].to_numpy(dtype=float) / float(df["c"].iloc[0]))
         r, p = df.iloc[-1], df.iloc[-2]
         tags = tags_on(df, len(df) - 1)
         pattern = build_pattern(i, ser, df)
@@ -518,6 +520,14 @@ def main():
                      # 가상 시가총액(억 원). 다른 난수 흐름을 바꾸지 않게 종목별 별도 시드
                      "mc": int(np.random.default_rng(args.seed * 1000 + i).lognormal(9.5, 1.3)),
                      "tg": u["tags"]} for i, u in enumerate(universe)]},
+        ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
+    idx_c = np.mean(np.vstack([c[-min(len(c) for c in norm_closes):] for c in norm_closes]), axis=0) * 2500
+    idx_c = idx_c[-260:]
+    idx_d = [ds(pd.Timestamp(d)) for d in dates[-len(idx_c):]]
+    (out / "index.json").write_text(json.dumps(
+        {"schema_ver": SCHEMA_VER, "asof": idx_d[-1], "name": "코스피", "sample": True, "data_source": DATA_SOURCE,
+         "d": idx_d, "c": [round(float(v), 2) for v in idx_c],
+         "chg": round(float(idx_c[-1] / idx_c[-2] - 1) * 100, 2)},
         ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{total} stocks, changes={len(changes)}, regimes={regime_counts}")
 
