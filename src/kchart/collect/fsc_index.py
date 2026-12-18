@@ -1,6 +1,6 @@
 """공공데이터포털 「금융위원회_지수시세정보」 코스피 지수 일봉 수집.
 
-- 엔드포인트: https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex
+- 엔드포인트: https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3 (주식시세처럼 버전이 붙는다)
   (포털 안내와 다르면 FSC_INDEX_URL 로 바꾼다)
 - 인증키는 주식시세와 같은 DATA_GO_KR_SERVICE_KEY. 다만 포털에서 이 서비스를 따로 활용신청해야 한다.
 - 지수 이름은 idxNm(코스피). 응답 필드는 주식시세와 같은 이름을 쓴다:
@@ -22,7 +22,7 @@ from .fsc import _items, _key, _num, price_url, redact
 
 log = logging.getLogger(__name__)
 
-DEFAULT_URL = "https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex"
+DEFAULT_URL = "https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3"
 INDEX_NAME = "KOSPI"
 API_NAME = "코스피"      # idxNm 에 넘기는 값
 ROWS = 1000
@@ -89,10 +89,10 @@ def load_index(conn, as_of: dt.date, session: requests.Session | None = None) ->
     return upsert(conn, "market_index_daily", COLS, rows) if rows else 0
 
 
-CANDIDATE_URLS = [
-    "https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex",
-    "https://apis.data.go.kr/1160100/GetMarketIndexInfoService/getStockMarketIndex",
+CANDIDATE_URLS = [      # 2026-12-18 맥 실호출: 버전 없는 주소는 NO_OPENAPI_SERVICE(없는 서비스), V2 는 키 미등록(서비스는 있음)
+    "https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3",
     "https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V2/getStockMarketIndex_V2",
+    "https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex",
 ]
 
 
