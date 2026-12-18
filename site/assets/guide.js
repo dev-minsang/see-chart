@@ -42,8 +42,8 @@ function render(sum) {
   app.innerHTML = `
   <section class="page-head">
     <div class="eyebrow">규칙 ${esc(sum?.rule_ver || 'v0.1')}</div>
-    <h1>판정은 규칙이, 설명은 AI가</h1>
-    <p>see-chart는 가격을 예측하거나 종목을 추천하지 않아요. 지금 차트가 어떤 국면에 있는지를 공개된 수치 규칙으로 진단하고, 그 근거를 사람이 읽을 수 있게 풀어 줄 뿐이에요.</p>
+    <h1>판정 기준</h1>
+    <p>국면과 태그, 패턴은 공개된 수치 규칙이 정하고, AI는 그 결과와 계산된 지표를 글로 풀어 써요. 가격 예측과 종목 추천은 하지 않아요.</p>
   </section>
 
   <div class="steps">
