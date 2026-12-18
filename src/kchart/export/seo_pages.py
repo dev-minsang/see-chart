@@ -136,6 +136,7 @@ HEAD_COMMON = """<meta charset="utf-8">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/readable.css">
 <link rel="stylesheet" href="/assets/static.css">"""
 
 HEADER = """<header class="topbar"><div class="topbar-in">

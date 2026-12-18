@@ -36,7 +36,7 @@ function render(sum, all) {
   </section>
 
   <section class="land-regimes" aria-labelledby="rg-h">
-    <h2 id="rg-h">오늘 코스피는요</h2>
+    <h2 id="rg-h">${day} 코스피는요</h2>
     <div class="land-ribbon" aria-hidden="true">${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<span class="ph-${k}" style="flex-grow:${cnt(k)}"></span>`).join('')}</div>
     <ul class="land-rg-list">${REGIME_ORDER.map((k) => `<li class="ph-${k}">
       <a href="/stocks?regime=${k}"><span class="rg-name">${REGIME[k].arrow} ${REGIME[k].ko}</span><span class="rg-desc">${REGIME[k].desc}</span><span class="rg-n num">${cnt(k).toLocaleString()}종목</span></a>
