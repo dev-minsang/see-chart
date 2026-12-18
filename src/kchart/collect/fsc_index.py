@@ -18,7 +18,7 @@ import time
 import requests
 
 from ..db import upsert
-from .fsc import _items, _key, _num, redact
+from .fsc import _items, _key, _num, price_url, redact
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +103,15 @@ def probe() -> None:
     base = {"serviceKey": _key(), "resultType": "json", "numOfRows": 3, "pageNo": 1, "idxNm": API_NAME,
             "beginBasDt": (today - dt.timedelta(days=10)).strftime("%Y%m%d"),
             "endBasDt": (today + dt.timedelta(days=1)).strftime("%Y%m%d")}
+    # 대조군: 이미 쓰고 있는 주식시세 API 를 같은 키로 불러, 키 자체가 정상인지 먼저 가른다.
+    # (일반 인증키는 계정 하나로 모든 서비스에 쓰고, 서비스마다 활용신청만 따로 한다)
+    try:
+        c = requests.get(price_url(), params={"serviceKey": base["serviceKey"], "resultType": "json",
+                                              "numOfRows": 1, "pageNo": 1, "mrktCls": "KOSPI",
+                                              "basDt": (today - dt.timedelta(days=3)).strftime("%Y%m%d")}, timeout=30)
+        print(f"[대조] 주식시세 API [{c.status_code}] -> 키 {'정상' if c.ok else '문제 가능성'}")
+    except Exception as e:      # noqa: BLE001
+        print(f"[대조] 주식시세 API 오류: {redact(e)}")
     for url in [index_url()] + [u for u in CANDIDATE_URLS if u != index_url()]:
         try:
             r = requests.get(url, params=base, timeout=30)
