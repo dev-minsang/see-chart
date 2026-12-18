@@ -44,7 +44,7 @@ function render(sum, all) {
   app.innerHTML = `
   <section class="page-head">
     <h1>전체 종목</h1>
-    <p>코스피 보통주 ${all.length.toLocaleString()}종목의 현재 국면이에요. 기본 정렬은 시가총액 큰 순이고, 추천 순서가 아니에요.</p>
+    <p>코스피 보통주 ${all.length.toLocaleString()}종목의 현재 국면입니다. 기본 정렬은 시가총액 큰 순이고, 추천 순서가 아닙니다.</p>
   </section>
 
   <div class="regime-tabs" role="group" aria-label="국면">
@@ -107,8 +107,8 @@ function render(sum, all) {
         <span class="c-star">${starButton(s.t, s.n)}</span>
       </a>`).join('')}
     </div>${list.length > state.shown ? `<button type="button" class="more-btn" id="more">${(list.length - state.shown).toLocaleString()}종목 더 보기</button>` : ''}`
-      : `<div class="card empty">${state.mine && !getWatch().length ? '아직 담은 종목이 없어요. 목록의 별을 누르면 내 종목에 담겨요.' : '조건에 맞는 종목이 없어요. 거르는 조건을 줄여 보세요.'}</div>`;
-    document.getElementById('foot').textContent = '국면 기간은 지금 국면이 이어진 거래일 수예요. 52주 위치는 최근 1년 저점을 0, 고점을 100으로 둔 현재 종가 위치예요.';
+      : `<div class="card empty">${state.mine && !getWatch().length ? '아직 담은 종목이 없습니다. 목록의 별을 누르면 내 종목에 담깁니다.' : '조건에 맞는 종목이 없습니다. 거르는 조건을 줄여 보십시오.'}</div>`;
+    document.getElementById('foot').textContent = '국면 기간은 지금 국면이 이어진 거래일 수입니다. 52주 위치는 최근 1년 저점을 0, 고점을 100으로 둔 현재 종가 위치입니다.';
     document.getElementById('more')?.addEventListener('click', () => { state.shown += PAGE * 3; draw(); });
   }
 
@@ -126,7 +126,7 @@ function render(sum, all) {
         </section>`).join('')}
       </div>
       <div class="heat-legend"><span><i class="lg-fresh"></i>국면이 바뀐 지 5거래일 이내</span><span><i class="lg-old"></i>그보다 오래됨</span><span class="hl-note">블록 너비 = 종목 수(시가총액 아님) · 타일을 누르면 종목 진단</span></div>
-    </div>` : '<div class="card empty">조건에 맞는 종목이 없어요.</div>';
+    </div>` : '<div class="card empty">조건에 맞는 종목이 없습니다.</div>';
     document.getElementById('foot').textContent = '';
   }
 

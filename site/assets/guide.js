@@ -43,15 +43,15 @@ function render(sum) {
   <section class="page-head">
     <div class="eyebrow">규칙 ${esc(sum?.rule_ver || 'v0.1')}</div>
     <h1>판정 기준</h1>
-    <p>국면과 태그, 패턴은 공개된 수치 규칙이 정하고, AI는 그 결과와 계산된 지표를 글로 풀어 써요. 가격 예측과 종목 추천은 하지 않아요.</p>
+    <p>국면과 태그, 패턴은 공개된 수치 규칙이 정하고, AI는 그 결과와 계산된 지표를 글로 풀어 씁니다. 가격 예측과 종목 추천은 하지 않습니다.</p>
   </section>
 
   <div class="steps">
-    <div class="card step"><div class="s-no">1</div><h3>추세 국면</h3><p>이동평균선 배열·기울기·ADX 같은 수치 조건으로 5개 국면 중 하나로 분류해요. 종목마다 항상 하나예요.</p>
+    <div class="card step"><div class="s-no">1</div><h3>추세 국면</h3><p>이동평균선 배열·기울기·ADX 같은 수치 조건으로 5개 국면 중 하나로 분류합니다. 종목마다 항상 하나입니다.</p>
       <div class="s-ex">${REGIME_ORDER.map(badge).join('')}</div></div>
-    <div class="card step"><div class="s-no">2</div><h3>이벤트 태그</h3><p>그날 일봉에서 일어난 일을 태그로 붙여요. 국면과 별개로 여러 개가 겹칠 수 있어요.</p>
+    <div class="card step"><div class="s-no">2</div><h3>이벤트 태그</h3><p>그날 일봉에서 일어난 일을 태그로 붙입니다. 국면과 별개로 여러 개가 겹칠 수 있습니다.</p>
       <div class="s-ex">${Object.entries(TAG).map(([k, v]) => `<span class="tag${HOT_TAGS.has(k) ? ' hot' : ''}">${v}</span>`).join('')}</div></div>
-    <div class="card step"><div class="s-no">3</div><h3>차트 패턴</h3><p>쌍바닥·헤드앤숄더 같은 형태를 감지해 형성 중, 완성, 무효로 추적해요. 목표가는 표시하지 않아요.</p>
+    <div class="card step"><div class="s-no">3</div><h3>차트 패턴</h3><p>쌍바닥·헤드앤숄더 같은 형태를 감지해 형성 중, 완성, 무효로 추적합니다. 목표가는 표시하지 않습니다.</p>
       <div class="s-ex">${Object.values(PATTERN).map((p) => `<span class="tag pat">${p.ko}</span>`).join('')}</div></div>
   </div>
 
@@ -76,9 +76,9 @@ function render(sum) {
   <h2 class="sec-title">AI 해설 원칙</h2>
   <div class="card panel" style="margin-top:12px">
     <ul class="principle">
-      <li><p>국면이 바뀌었거나 패턴이 완성된 종목만 해설해요.</p></li>
-      <li><p>해설에 나오는 숫자는 모두 계산된 지표에서 가져오고, 입력값과 자동으로 대조해 일치할 때만 게시해요.</p></li>
-      <li><p>매수·매도 의견, 목표가, 전망은 쓰지 않아요.</p></li>
+      <li><p>국면이 바뀌었거나 패턴이 완성된 종목만 해설합니다.</p></li>
+      <li><p>해설에 나오는 숫자는 모두 계산된 지표에서 가져오고, 입력값과 자동으로 대조해 일치할 때만 게시합니다.</p></li>
+      <li><p>매수·매도 의견, 목표가, 전망은 쓰지 않습니다.</p></li>
     </ul>
   </div>
 
@@ -87,15 +87,15 @@ function render(sum) {
     ${[['일봉 수집', src], ['수정주가 반영', '액면분할·배당 등 이벤트 반영'], ['규칙 판정', '국면 · 태그 · 패턴<br>지표 계산'], ['AI 해설', '계산된 지표만 인용<br>숫자 대조 검증'], ['사이트 갱신', '하루 한 번<br>전 거래일 데이터로']]
       .map(([t, d], i, a) => `<div class="pipe"><div class="p-no">${i + 1}</div><strong>${t}</strong><span>${d}</span></div>${i < a.length - 1 ? '<span class="pipe-arrow" aria-hidden="true">→</span>' : ''}`).join('')}
   </div>
-  <div class="card exclude"><span>우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않아요. 상장 120거래일 미만은 120일 이동평균선을 계산할 만큼 차트가 길지 않아서 빼요.</span></div>
+  <div class="card exclude"><span>우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않습니다. 상장 120거래일 미만은 120일 이동평균선을 계산할 만큼 차트가 길지 않아서 뺍니다.</span></div>
   <h2 class="sec-title" id="changelog">규칙 변경 기록</h2>
-  <p class="sec-sub">규칙을 바꾸면 전체 기간을 새 규칙으로 다시 분류하고 여기에 남겨요. 화면의 국면은 모두 현재 규칙 기준이에요.</p>
+  <p class="sec-sub">규칙을 바꾸면 전체 기간을 새 규칙으로 다시 분류하고 여기에 남깁니다. 화면의 국면은 모두 현재 규칙 기준입니다.</p>
   <div class="card ptable">
     <div class="pt-row head"><span>버전</span><span>바뀐 점</span><span>검증</span></div>
     ${CHANGELOG.map(([v, d, what, check]) => `<div class="pt-row"><span><b>${v}</b><br><span class="small" style="color:var(--ink-3)">${d}</span></span><p>${what}</p><span class="rule">${check}</span></div>`).join('')}
   </div>
 
-  <p class="small" style="color:var(--ink-3);margin-top:14px">ATR은 최근 14일 평균 변동폭이에요. 종목마다 다른 변동성을 같은 잣대로 보려고 가격 폭 기준은 ATR 배수로 적어요.</p>`;
+  <p class="small" style="color:var(--ink-3);margin-top:14px">ATR은 최근 14일 평균 변동폭입니다. 종목마다 다른 변동성을 같은 잣대로 보려고 가격 폭 기준은 ATR 배수로 적습니다.</p>`;
 }
 
 render(null);
