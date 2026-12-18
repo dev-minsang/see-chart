@@ -483,7 +483,8 @@ def main():
                             "headline": commentary["title"] if commentary and commentary.get("today")
                             and (regime_changed or (pattern and pattern["status"] == "CONFIRMED" and pattern["status_date"] == ds(r.d))) else None,
                             "changed": bool(regime_changed), "days": days})
-            if featured is None and regime_changed and commentary:
+            # 실배치는 시가총액 상위 종목 중 검증 해설이 있는 첫 종목. 샘플엔 시가총액이 없어 목록 앞쪽 종목을 쓴다
+            if featured is None and commentary:
                 featured = {"ticker": ticker, "name": name, **{k: commentary[k] for k in ("title", "body")}}
         if pattern:
             pattern_items[pattern["pattern"]].append({

@@ -445,6 +445,7 @@ footer.site a{color:var(--ink-2);text-decoration:underline}
 .land-rg-list .rg-desc{color:var(--ink-2)}
 .land-rg-list .rg-n{color:var(--ink-2);font-weight:600}
 .land-example{margin-top:40px;padding:22px 24px;max-width:760px}
+.land-example .ex-note{margin:0 0 8px}
 .land-example .ex-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .land-example h3{font-size:17px;margin:14px 0 6px}
 .land-example p{margin:0;color:var(--ink-2)}

@@ -140,7 +140,7 @@ HEAD_COMMON = """<meta charset="utf-8">
 
 HEADER = """<header class="topbar"><div class="topbar-in">
   <a class="wordmark" href="/index.html" aria-label="see-chart 첫 화면"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
-  <nav class="sp-nav" aria-label="주 메뉴"><a href="/stocks.html">전체 종목</a></nav>
+  <nav class="sp-nav" aria-label="주 메뉴"><a href="/stocks">전체 종목</a></nav>
 </div></header>"""
 
 

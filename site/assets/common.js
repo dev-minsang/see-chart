@@ -132,7 +132,7 @@ const ICON_THEME = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" 
 
 export function mountChrome(active, { search = true } = {}) {
   // 메뉴는 로고(→첫 화면)·검색·전체 종목만. 판정 기준·패턴 탐색은 바닥글과 종목 화면 링크로 연결한다.
-  const nav = [['stocks.html', '전체 종목', 'stocks']];
+  const nav = [['/stocks', '전체 종목', 'stocks']];
   const head = document.createElement('header');
   head.className = 'topbar';
   head.innerHTML = `<div class="topbar-in">

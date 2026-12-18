@@ -27,6 +27,7 @@ SCHEMA_VER = 2                 # v2: breadth, 국면 지속일, 전체 종목 �
 BREADTH_DAYS = 60
 REGIME_CODES = ("UP_STRONG", "UP_TURN", "RANGE", "DOWN_TURN", "DOWN_STRONG")
 PATTERN_KEEP_DAYS = 5          # 완성·무효 패턴을 patterns.json 에 남기는 거래일 수
+FEATURED_TOP_N = 50          # 첫 화면 예시 종목 후보: 시가총액 상위 n개
 HISTORY_SEGMENTS = 12
 HS_LABELS = ["왼쪽 어깨", "저점", "머리", "저점", "오른쪽 어깨"]
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -225,7 +226,7 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
         spark_from = tdays[-60] if len(tdays) >= 60 else since
 
         cur.execute("""
-            SELECT m.ticker, m.name, m.market, o.close, o.change_pct, o.volume, o.is_halted,
+            SELECT m.ticker, m.name, m.market, m.marcap, o.close, o.change_pct, o.volume, o.is_halted,
                    r.regime, r.regime_since, r.candidate, r.ma20, r.ma60, r.ma120, r.atr14,
                    r.adx14, r.slope60, r.vol_ratio, r.rule_ver, pr.regime AS prev_regime
               FROM stock_master m
@@ -281,6 +282,7 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
         return c["source"] != "llm" or _json_col(c["verify_errors"]) in (None, [], {})
 
     # ---- stocks/{ticker}.json
+    latest_comment: dict[str, dict] = {}   # 종목별 현재 국면의 최근 검증 해설(첫 화면 예시용)
     pattern_index: dict[str, list] = defaultdict(list)
     ext: dict[str, dict] = {}       # 종목별 국면 지속일·52주 위치 (summary·index에 쓴다)
     with conn.cursor() as cur:
@@ -327,6 +329,8 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                                 ORDER BY trade_date DESC LIMIT 5""", (t, run_start, as_of))
                 c = next((x for x in cur.fetchall() if verified(x)), None)
                 c_date = c["trade_date"] if c else None
+            if c and verified(c):
+                latest_comment[t] = c
             ext[t] = {"d": run or None, "days": run or None, "s": run_start,
                       "p52": pos52(st["close"], hl["lo"], hl["hi"])}
             atr = _f(st["atr14"])
@@ -392,11 +396,13 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
         })
     changes.sort(key=lambda x: (not changed(by_t[x["ticker"]]), -abs(x["chg_pct"] or 0)))
 
+    # 첫 화면 예시 종목: 시가총액 상위 종목 중 현재 국면의 검증된 해설이 있는 첫 종목.
+    # (등락폭 큰 '바뀐 종목'을 고르면 매일 급등 소형주가 걸려 추천처럼 읽히므로 쓰지 않는다)
     featured = None
-    for x in changes:
-        c = comments.get(x["ticker"])
-        if c and verified(c):
-            featured = {"ticker": x["ticker"], "name": x["name"], "title": c["title"], "body": c["body"]}
+    for st in sorted(stocks, key=lambda x: -(x.get("marcap") or 0))[:FEATURED_TOP_N]:
+        c = latest_comment.get(st["ticker"])
+        if c and st["regime"]:
+            featured = {"ticker": st["ticker"], "name": st["name"], "title": c["title"], "body": c["body"]}
             break
 
     _dump(tmp / "summary.json", {

@@ -24,18 +24,19 @@ function render(sum, all) {
       <input id="lq" type="search" placeholder="종목명이나 코드로 찾기" autocomplete="off" aria-controls="lqres">
       <ul id="lqres" hidden></ul>
     </div>
-    <p class="land-stat">${day} 기준 상승 쪽 국면(대세 상승·상승 전환) 종목은 ${upShare.toFixed(0)}%이고, 국면이 바뀐 종목은 ${sum.regime_changed.toLocaleString()}개예요. <a href="stocks.html?days=1">바뀐 종목 보기</a></p>
+    <p class="land-stat">${day} 기준 상승 쪽 국면(대세 상승·상승 전환) 종목은 ${upShare.toFixed(0)}%이고, 국면이 바뀐 종목은 ${sum.regime_changed.toLocaleString()}개예요. <a href="/stocks?days=1">바뀐 종목 보기</a></p>
   </section>
 
   <section class="land-regimes" aria-labelledby="rg-h">
     <h2 id="rg-h">국면 5가지</h2>
     <div class="land-ribbon" aria-hidden="true">${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<span class="ph-${k}" style="flex-grow:${cnt(k)}"></span>`).join('')}</div>
     <ul class="land-rg-list">${REGIME_ORDER.map((k) => `<li class="ph-${k}">
-      <a href="stocks.html?regime=${k}"><span class="rg-name">${REGIME[k].arrow} ${REGIME[k].ko}</span><span class="rg-desc">${REGIME[k].desc}</span><span class="rg-n num">${cnt(k).toLocaleString()}종목</span></a>
+      <a href="/stocks?regime=${k}"><span class="rg-name">${REGIME[k].arrow} ${REGIME[k].ko}</span><span class="rg-desc">${REGIME[k].desc}</span><span class="rg-n num">${cnt(k).toLocaleString()}종목</span></a>
     </li>`).join('')}</ul>
   </section>
 
   ${fx && fs ? `<section class="land-example card" aria-labelledby="ex-h">
+    <p class="ex-note small muted">해설 예시 · 시가총액 상위 종목 중 하나이고 추천 종목이 아니에요</p>
     <div class="ex-head"><h2 id="ex-h">${esc(fx.name)}</h2>${badge(fs.r)}<span class="small muted">${daysText(fs.d)}</span></div>
     <h3>${esc(fx.title)}</h3>
     <p>${esc(fx.body)}</p>
@@ -48,7 +49,7 @@ function render(sum, all) {
     <div><h3>예측이나 추천은 하지 않아요</h3><p>지금 차트 상태를 진단할 뿐, 앞으로의 주가나 매매 시점은 말하지 않아요. <a href="/disclaimer.html">투자 유의 고지</a></p></div>
   </section>
 
-  <p class="land-cta"><a class="btn-primary" href="stocks.html">전체 종목 보기</a></p>`;
+  <p class="land-cta"><a class="btn-primary" href="/stocks">전체 종목 보기</a></p>`;
 
   bindSearch(document.getElementById('lq'), document.getElementById('lqres'), '.land-search');
 }

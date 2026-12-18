@@ -65,7 +65,7 @@ function render(s) {
 
   app.innerHTML = `
   <div class="detail-one">
-  <a class="back-btn" href="stocks.html">← 전체 종목</a>
+  <a class="back-btn" href="/stocks">← 전체 종목</a>
   <div class="detail-head">
     <div><h1>${esc(s.name)}</h1><div class="meta"><span>${s.ticker} · 코스피 보통주 · ${dot(s.asof)} 종가</span>${starButton(s.ticker, s.name, { label: true })}</div></div>
     <div class="detail-price"><div class="p num">${won(c)}원</div><div class="c">${pct(s.last.chg_pct)} <span class="small" style="color:var(--ink-3)">(전일 대비)</span></div></div>
