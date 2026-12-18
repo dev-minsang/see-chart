@@ -47,7 +47,7 @@ export function regimeMove(prev, cur) {
   return `<span class="move"><span class="from">${REGIME[prev]?.ko ?? prev} →</span>${badge(cur)}</span>`;
 }
 // 국면 지속 거래일: 1이면 "오늘 전환", 아니면 "n거래일째"
-export const daysText = (d) => d == null ? '' : d <= 1 ? '오늘 전환' : `${d.toLocaleString()}거래일째`;
+export const daysText = (d) => d == null ? '' : d <= 1 ? '전환 첫날' : `${d.toLocaleString()}거래일째`;
 // 국면 순서(강세 → 약세). 전환 방향 판단에 쓴다
 export const REGIME_RANK = { UP_STRONG: 0, UP_TURN: 1, RANGE: 2, DOWN_TURN: 3, DOWN_STRONG: 4 };
 

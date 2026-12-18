@@ -41,7 +41,7 @@ function render(sum) {
   const src = sum?.data_source?.name ? esc(sum.data_source.name) : '공공 시세 데이터';
   app.innerHTML = `
   <section class="page-head">
-    <div class="eyebrow">방법론 · 규칙 ${esc(sum?.rule_ver || 'v0.1')}</div>
+    <div class="eyebrow">규칙 ${esc(sum?.rule_ver || 'v0.1')}</div>
     <h1>판정은 규칙이, 설명은 AI가</h1>
     <p>see-chart는 가격을 예측하거나 종목을 추천하지 않아요. 지금 차트가 어떤 국면에 있는지를 공개된 수치 규칙으로 진단하고, 그 근거를 사람이 읽을 수 있게 풀어 줄 뿐이에요.</p>
   </section>
@@ -49,7 +49,7 @@ function render(sum) {
   <div class="steps">
     <div class="card step"><div class="s-no">1</div><h3>추세 국면</h3><p>이동평균선 배열·기울기·ADX 같은 수치 조건으로 5개 국면 중 하나로 분류해요. 종목마다 항상 하나예요.</p>
       <div class="s-ex">${REGIME_ORDER.map(badge).join('')}</div></div>
-    <div class="card step"><div class="s-no">2</div><h3>이벤트 태그</h3><p>오늘 하루 일어난 일을 태그로 붙여요. 국면과 별개로 여러 개가 겹칠 수 있어요.</p>
+    <div class="card step"><div class="s-no">2</div><h3>이벤트 태그</h3><p>그날 일봉에서 일어난 일을 태그로 붙여요. 국면과 별개로 여러 개가 겹칠 수 있어요.</p>
       <div class="s-ex">${Object.entries(TAG).map(([k, v]) => `<span class="tag${HOT_TAGS.has(k) ? ' hot' : ''}">${v}</span>`).join('')}</div></div>
     <div class="card step"><div class="s-no">3</div><h3>차트 패턴</h3><p>쌍바닥·헤드앤숄더 같은 형태를 감지해 형성 중, 완성, 무효로 추적해요. 목표가는 표시하지 않아요.</p>
       <div class="s-ex">${Object.values(PATTERN).map((p) => `<span class="tag pat">${p.ko}</span>`).join('')}</div></div>
@@ -76,9 +76,9 @@ function render(sum) {
   <h2 class="sec-title">AI 해설 원칙</h2>
   <div class="card panel" style="margin-top:12px">
     <ul class="principle">
-      <li><b>1</b><p><strong>국면이 바뀌었거나 패턴이 완성된 종목만</strong> 해설합니다.</p></li>
-      <li><b>2</b><p>해설에 나오는 <strong>숫자는 모두 계산된 지표에서 가져오고</strong>, 입력값과 자동으로 대조해 일치할 때만 게시합니다.</p></li>
-      <li><b>3</b><p>매수·매도 의견, 목표가, 전망은 쓰지 않습니다.</p></li>
+      <li><p>국면이 바뀌었거나 패턴이 완성된 종목만 해설해요.</p></li>
+      <li><p>해설에 나오는 숫자는 모두 계산된 지표에서 가져오고, 입력값과 자동으로 대조해 일치할 때만 게시해요.</p></li>
+      <li><p>매수·매도 의견, 목표가, 전망은 쓰지 않아요.</p></li>
     </ul>
   </div>
 
@@ -87,7 +87,7 @@ function render(sum) {
     ${[['일봉 수집', src], ['수정주가 반영', '액면분할·배당 등 이벤트 반영'], ['규칙 판정', '국면 · 태그 · 패턴<br>지표 계산'], ['AI 해설', '계산된 지표만 인용<br>숫자 대조 검증'], ['사이트 갱신', '하루 한 번<br>전 거래일 데이터로']]
       .map(([t, d], i, a) => `<div class="pipe"><div class="p-no">${i + 1}</div><strong>${t}</strong><span>${d}</span></div>${i < a.length - 1 ? '<span class="pipe-arrow" aria-hidden="true">→</span>' : ''}`).join('')}
   </div>
-  <div class="card exclude"><span aria-hidden="true" style="font-weight:800;color:var(--up)">⊘</span><span><strong>대상에서 빼는 종목</strong> · 우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않아요. 상장 120거래일 미만은 120일 이동평균선을 계산할 만큼 차트가 길지 않아서 빼요.</span></div>
+  <div class="card exclude"><span>우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않아요. 상장 120거래일 미만은 120일 이동평균선을 계산할 만큼 차트가 길지 않아서 빼요.</span></div>
   <h2 class="sec-title" id="changelog">규칙 변경 기록</h2>
   <p class="sec-sub">규칙을 바꾸면 전체 기간을 새 규칙으로 다시 분류하고 여기에 남겨요. 화면의 국면은 모두 현재 규칙 기준이에요.</p>
   <div class="card ptable">

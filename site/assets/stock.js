@@ -52,7 +52,7 @@ function render(s) {
   const runs = regimeRuns(s.series);
   const prevRun = runs.length > 1 ? runs.at(-2) : null;
   const since = r.changed_today
-    ? `오늘 ${REGIME[r.prev]?.ko ?? ''}에서 전환`
+    ? `${longMd(s.asof)} ${REGIME[r.prev]?.ko ?? ''}에서 전환`
     : [r.since ? `${longMd(r.since)}부터` : '', r.days ? daysText(r.days) : ''].filter(Boolean).join(' ');
   const prevText = prevRun ? `직전 ${REGIME[prevRun.regime]?.ko ?? ''} (${md(prevRun.start)} ~ ${md(prevRun.end)})` : '';
   // 국면이 바뀐 날마다 차트에 직접 붙이는 주석
@@ -94,7 +94,7 @@ function render(s) {
     <aside class="side-stack">
       <section class="card panel">
         <h2>${R.ko} 판정 근거</h2>
-        <div class="panel-sub">판정에 쓰인 규칙과 오늘 값 · 규칙 ${esc(s.rule_ver)}</div>
+        <div class="panel-sub">판정에 쓰인 규칙과 기준일 값 · 규칙 ${esc(s.rule_ver)}</div>
         <ul class="check-list">${checklist(r.code, c, ind).map(([ok, label, val]) => `<li><span class="mark ${ok ? 'yes' : 'no'}" aria-label="${ok ? '충족' : '미충족'}">${ok ? '✓' : '–'}</span><span>${label}</span><span class="val num">${val}</span></li>`).join('')}</ul>
         <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않아요. <a href="guide.html">전체 판정 기준</a></p>
       </section>
@@ -153,8 +153,8 @@ function commentary(s) {
       ${cm.verified ? `<span class="verified-chip">✓ 숫자 ${n}개 검증 완료</span>` : ''}</div>
     <h3>${esc(cm.title)}</h3>
     <p>${body}</p>
-    ${n ? `<div class="verify-bar"><span class="tick" aria-hidden="true">✓</span><span>해설 속 <b>파란 숫자</b>를 눌러 보세요. 어떤 입력 지표와 대조해 검증했는지 숫자 검증 표에서 보여 줘요.</span></div>` : ''}
-    <p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시해요.</p>
+    ${n ? `<div class="verify-bar"><span>해설 속 파란 숫자를 누르면 어떤 입력 지표와 대조해 검증했는지 숫자 검증 표에서 보여 줘요.</span></div>` : ''}
+    ${n ? '' : '<p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시해요.</p>'}
   </section>`;
 }
 

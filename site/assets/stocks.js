@@ -49,7 +49,7 @@ function render(sum, all) {
   </div>
 
   <div class="filters">
-    <label><span>오늘 이벤트</span><select id="f-ev"><option value="">전체</option><option value="any">이벤트 있는 종목</option>${tagKeys.map((k) => `<option value="${k}">${TAG[k]}</option>`).join('')}</select></label>
+    <label><span>이벤트</span><select id="f-ev"><option value="">전체</option><option value="any">이벤트 있는 종목</option>${tagKeys.map((k) => `<option value="${k}">${TAG[k]}</option>`).join('')}</select></label>
     <label><span>국면 기간</span><select id="f-days"><option value="">전체</option><option value="5">5거래일 이내</option><option value="20">20거래일 이내</option><option value="60+">60거래일 넘게</option></select></label>
     <label><span>정렬</span><select id="f-sort"><option value="new">국면이 막 바뀐 순</option><option value="old">국면이 오래된 순</option><option value="p52">52주 위치 높은 순</option><option value="name">이름 순</option></select></label>
     <label class="chk"><input type="checkbox" id="f-mine"${state.mine ? ' checked' : ''}><span>내 종목만</span></label>
@@ -88,7 +88,7 @@ function render(sum, all) {
   function listView(list) {
     const rows = list.slice(0, state.shown);
     out.innerHTML = list.length ? `<div class="card stock-list all-list">
-      <div class="all-head"><span>종목</span><span>국면</span><span class="r">국면 기간</span><span class="r">종가</span><span class="r">등락률</span><span>52주 위치</span><span>오늘 이벤트</span><span></span></div>
+      <div class="all-head"><span>종목</span><span>국면</span><span class="r">국면 기간</span><span class="r">종가</span><span class="r">등락률</span><span>52주 위치</span><span>이벤트</span><span></span></div>
       ${rows.map((s) => `<a class="all-row" href="stock.html?t=${s.t}">
         <span class="c-name s-name">${esc(s.n)}<span class="code">${s.t}</span></span>
         <span class="c-badge">${badge(s.r)}</span>
