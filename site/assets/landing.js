@@ -17,8 +17,8 @@ function render(sum, all) {
 
   app.innerHTML = `
   <section class="land-hero">
-    <h1>코스피 종목이 지금 어떤 추세 국면에 있는지 보여 줘요</h1>
-    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 5가지 국면 중 하나로 나누고, 판정 근거와 AI 해설을 함께 보여 줘요. ${day} 장 마감 기준이에요.</p>
+    <h1>이 종목,<br>지금 어떤 상황일까요?</h1>
+    <p class="lede">코스피 ${total.toLocaleString()}종목의 차트를 5가지 국면으로 나눠서<br>지금 어디쯤인지 쉽게 알려 드려요. ${day} 장 마감 기준이에요.</p>
     <div class="land-search" role="search">
       <label for="lq" class="sr">종목 검색</label>${ICON_SEARCH}
       <input id="lq" type="search" placeholder="종목명이나 코드로 찾기" autocomplete="off" aria-controls="lqres">
@@ -28,7 +28,7 @@ function render(sum, all) {
   </section>
 
   <section class="land-regimes" aria-labelledby="rg-h">
-    <h2 id="rg-h">국면 5가지</h2>
+    <h2 id="rg-h">오늘 코스피는요</h2>
     <div class="land-ribbon" aria-hidden="true">${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<span class="ph-${k}" style="flex-grow:${cnt(k)}"></span>`).join('')}</div>
     <ul class="land-rg-list">${REGIME_ORDER.map((k) => `<li class="ph-${k}">
       <a href="/stocks?regime=${k}"><span class="rg-name">${REGIME[k].arrow} ${REGIME[k].ko}</span><span class="rg-desc">${REGIME[k].desc}</span><span class="rg-n num">${cnt(k).toLocaleString()}종목</span></a>
@@ -44,8 +44,8 @@ function render(sum, all) {
   </section>` : ''}
 
   <section class="land-trust" aria-label="진단 방식">
-    <div><h3>판정은 수치 규칙이 해요</h3><p>이동평균선 배열과 기울기, ADX 같은 조건으로 국면을 정하고, 기준은 모두 공개해요. <a href="guide.html">판정 기준</a></p></div>
-    <div><h3>해설 숫자는 대조해 검증해요</h3><p>AI 해설에 나오는 숫자는 계산된 지표와 일치할 때만 게시해요.</p></div>
+    <div><h3>수치 규칙으로 정해요</h3><p>이동평균선 배열과 기울기, ADX 같은 조건으로 국면을 정하고, 기준은 모두 공개해요. <a href="guide.html">판정 기준</a></p></div>
+    <div><h3>해설 숫자는 한 번 더 확인해요</h3><p>AI 해설에 나오는 숫자는 계산된 지표와 일치할 때만 게시해요.</p></div>
     <div><h3>예측이나 추천은 하지 않아요</h3><p>지금 차트 상태를 진단할 뿐, 앞으로의 주가나 매매 시점은 말하지 않아요. <a href="/disclaimer.html">투자 유의 고지</a></p></div>
   </section>
 

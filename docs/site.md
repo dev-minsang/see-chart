@@ -13,7 +13,7 @@ site/                     # 배포 폴더 그대로
   guide.html              # 판정 기준: 메뉴에는 없고 종목 상세·바닥글 링크로
 
 머리글 메뉴는 로고(→랜딩)·검색·전체 종목뿐이다(2026-12-18 단순화 기획안).
-  assets/                 # app.css, common.js, chart.js, 화면별 js
+  assets/                 # app.css, readable.css(읽기 쉬운 화면 덮어쓰기 층), common.js, chart.js, 화면별 js
   data/                   # 화면용 JSON (배치 산출물, 지금은 샘플)
 tools/make_sample_data.py # 샘플 JSON 생성기 (가상 종목 30개)
 docs/json-schema.md       # 화면용 JSON 스키마 v2
@@ -37,6 +37,8 @@ cd site && python -m http.server 8000   # http://localhost:8000
 - `site/404.html`: 없는 주소로 들어오면 보여 줄 안내 화면. 화면용 JSON은 `kchart.export.json_export`가 [json-schema.md](json-schema.md) 모양으로 만듭니다.
 
 ## 표시 원칙
+
+- 읽기 쉬운 화면(2026-12-18): 한 열(최대 720px), 큰 글자·큰 숫자, 테두리 없는 둥근 카드, 44px 이상 누르는 영역, 쉬운 말투. `assets/readable.css` 가 `app.css` 뒤에서 토큰과 화면별 규칙을 덮어쓴다.
 
 - 디자인 토큰은 2026-12-16 목업 기준(Pretendard, 라이트·다크 모드). 상승 빨강, 하락 파랑, 국면 색은 대세 상승 진빨강·상승 전환 주황·횡보 회색·하락 전환 하늘·대세 하락 진파랑. 색 값은 `site/assets/app.css`의 CSS 변수에 있습니다.
 - 모든 화면 하단에 투자 권유 아님 고지. 패턴은 목표가를 표시하지 않습니다.
