@@ -272,7 +272,8 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
                             WHERE index_name = 'KOSPI' AND trade_date <= %s
                             ORDER BY trade_date DESC LIMIT %s""", (as_of, INDEX_DAYS))
             index_rows = sorted(cur.fetchall(), key=lambda r: r["trade_date"])
-        except Exception:
+        except Exception as e:     # noqa: BLE001 - 테이블이 아직 없을 수 있다(sql/003 미적용)
+            log.warning("지수 조회 실패(index.json 생략): %s", e)
             index_rows = []
 
     rule_ver = next((st["rule_ver"] for st in stocks if st["rule_ver"]), None)
@@ -459,4 +460,5 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
     else:
         tmp.rename(final)
     log.info("JSON 생성: %s종목, 기준일 %s", len(stocks), as_of)
-    return {"stocks": len(stocks), "patterns": len(patterns), "changes": len(changes), "path": str(final)}
+    return {"stocks": len(stocks), "patterns": len(patterns), "changes": len(changes), "path": str(final),
+            "index_days": len(index_rows)}
