@@ -3,9 +3,9 @@ export const DATA = './data';
 
 export const REGIME = {
   UP_STRONG:   { ko: '대세 상승', arrow: '▲▲', v: '--ph-strong-up',   desc: '이동평균선이 위로 벌어진 상태', read: '이평선이 정배열이고 힘 있게 오르는 중입니다.' },
-  UP_TURN:     { ko: '상승 전환', arrow: '▲',  v: '--ph-turn-up',     desc: '바닥을 지나 방향이 바뀐 상태', read: '하락이나 횡보를 벗어나 오르기 시작한 상태입니다. 장기 배열은 아직 완성 전이에요.' },
+  UP_TURN:     { ko: '상승 전환', arrow: '▲',  v: '--ph-turn-up',     desc: '바닥을 지나 방향이 바뀐 상태', read: '하락이나 횡보를 벗어나 오르기 시작한 상태입니다. 장기 배열은 아직 완성 전입니다.' },
   RANGE:       { ko: '횡보',     arrow: '▶',  v: '--ph-flat',        desc: '방향 없이 박스권에서 움직이는 상태', read: '방향 없이 일정 범위를 오가고 있습니다.' },
-  DOWN_TURN:   { ko: '하락 전환', arrow: '▼',  v: '--ph-turn-down',   desc: '고점을 지나 방향이 바뀐 상태', read: '상승이나 횡보에서 꺾여 내리기 시작한 상태입니다. 장기 배열은 아직 유지돼요.' },
+  DOWN_TURN:   { ko: '하락 전환', arrow: '▼',  v: '--ph-turn-down',   desc: '고점을 지나 방향이 바뀐 상태', read: '상승이나 횡보에서 꺾여 내리기 시작한 상태입니다. 장기 배열은 아직 유지됩니다.' },
   DOWN_STRONG: { ko: '대세 하락', arrow: '▼▼', v: '--ph-strong-down', desc: '이동평균선이 아래로 벌어진 상태', read: '이평선이 역배열이고 힘 있게 내리는 중입니다.' },
   NA:          { ko: '데이터 부족', arrow: '·', v: '--ink-3',          desc: '상장 120거래일 전', read: '판정에 필요한 기간이 모자라 국면을 정하지 않았습니다.' },
 };
@@ -223,5 +223,5 @@ export function bindSearch(input, list, boxSel) {
 
 export function fail(el, err) {
   console.error(err);
-  el.innerHTML = `<div class="card empty" style="margin-top:30px">데이터를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.<br><span class="small">${esc(err.message)}</span></div>`;
+  el.innerHTML = `<div class="card empty" style="margin-top:30px">데이터를 불러오지 못했습니다. 잠시 뒤 다시 열어 주십시오.<br><span class="small">${esc(err.message)}</span></div>`;
 }

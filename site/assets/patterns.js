@@ -26,7 +26,7 @@ function render(data) {
   <section class="hero">
     <div class="date-line"><span>${longDate(data.asof)} · 장 마감 기준</span><span class="tag">목표가 없음 · 형태 감지만</span></div>
     <h1>차트 패턴 탐색</h1>
-    <p class="lede">패턴이 만들어지고 있거나 기준일에 완성·무효가 된 종목을 모았어요. 완성은 모양이 확정됐다는 뜻일 뿐, 이후 주가 방향을 보장하지 않아요.</p>
+    <p class="lede">패턴이 만들어지고 있거나 기준일에 완성·무효가 된 종목을 모았습니다. 완성은 모양이 확정됐다는 뜻일 뿐, 이후 주가 방향을 보장하지 않습니다.</p>
   </section>
   <div class="pcards" role="group" aria-label="패턴 선택">
     ${Object.entries(PATTERN).map(([k, v]) => `

@@ -1,0 +1,180 @@
+/* 읽기 쉬운 화면(2026-12-18 개편): app.css 위에 덮어쓰는 층.
+   큰 글자·큰 숫자, 테두리 대신 카드 여백, 한 열 흐름, 44px 이상 누르는 영역.
+   토큰만 바꾼 부분은 app.css 와 같은 이름을 그대로 쓴다. */
+:root{
+  --bg:#f2f4f6; --surface:#ffffff; --surface-2:#f2f4f6; --ink:#191f28; --ink-2:#4e5968; --ink-3:#5f6b7d;
+  --line:#e5e8eb; --line-strong:#d1d6db; --accent:#1b64da; --accent-soft:#e8f3ff;
+  --up:#e03140; --down:#2272eb;
+  --ph-strong-up:#d92d3b; --ph-turn-up:#c2410c; --ph-flat:#667085; --ph-turn-down:#2272eb; --ph-strong-down:#1e3a8a;
+  --shadow:none; --radius:24px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#101216;--surface:#1b1e24;--surface-2:#252932;--line:#2c313b;--line-strong:#3b4250}}
+:root[data-theme="dark"]{--bg:#101216;--surface:#1b1e24;--surface-2:#252932;--line:#2c313b;--line-strong:#3b4250}
+
+body{font-size:17px;line-height:1.7}
+.wrap{max-width:720px;padding:0 20px 56px}
+a:hover{text-decoration:none}
+
+/* 머리글: 로고·메뉴·검색만 가볍게 */
+.topbar{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0}
+.topbar-in{max-width:720px;min-height:64px;padding:8px 20px;flex-wrap:nowrap}
+.nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;font-size:15px;font-weight:700}
+.nav a[aria-current="page"]{background:var(--surface-2);color:var(--ink)}
+.icon-btn{width:44px;height:44px;border:0;background:none}
+.gsearch input{height:44px;width:150px;border:0;background:var(--surface-2);border-radius:12px;font-size:15px}
+@media (max-width:560px){.gsearch input{width:110px}.sample-chip{display:none}}
+
+/* 카드: 테두리를 없애고 둥글게, 안쪽 여백을 넉넉히 */
+.card{border:0;border-radius:var(--radius)}
+.panel{padding:28px 24px}
+.panel h2{font-size:22px;font-weight:900}
+.panel .panel-sub{font-size:14.5px}
+.eyebrow,.small{font-size:14.5px}
+.detail-one,.detail-one>section,.detail-one>details{max-width:none}
+.detail-one>section,.detail-one>details{margin-top:12px}
+
+/* 배지: 글자 중심으로 크게 */
+.badge{font-size:14.5px;padding:5px 12px;border:0;background:color-mix(in srgb,var(--bc) 12%,var(--surface))}
+.tag{font-size:13.5px;padding:4px 11px;border:0}
+.seg{border:0;background:var(--surface-2);border-radius:14px}
+.seg button{min-height:44px;min-width:48px;padding:0 14px;font-size:15px;border-radius:11px}
+
+/* 랜딩 */
+.land-hero{padding:56px 0 20px;max-width:none}
+.land-hero h1{font-size:clamp(30px,7vw,40px);font-weight:900;line-height:1.35;letter-spacing:-.02em}
+.land-hero .lede{font-size:18px;line-height:1.7;color:var(--ink-2);max-width:none}
+.land-search{max-width:none;margin-top:28px}
+.land-search input{height:64px;border:0;border-radius:20px;padding:0 20px 0 54px;font-size:17px;font-weight:500}
+.land-search input:focus{box-shadow:0 0 0 3px var(--accent-soft)}
+.land-search svg{left:20px;top:32px}
+.land-search ul{top:72px;border:0;border-radius:18px;box-shadow:0 12px 32px -12px rgba(25,31,40,.28)}
+.land-search li a{min-height:48px}
+.land-stat{font-size:16px;line-height:1.7}
+.land-regimes,.land-example,.land-trust{background:var(--surface);border-radius:var(--radius);padding:28px 24px;margin-top:12px;max-width:none;border-top:0}
+.land-regimes h2,.land-example h2{font-size:24px;font-weight:900}
+.land-ribbon{height:14px;border-radius:7px;margin:18px 0 8px}
+.land-rg-list li{border-bottom:0}
+.land-rg-list a{min-height:64px;margin:0 -12px;padding:10px 12px;border-radius:14px;grid-template-columns:8em minmax(0,1fr) auto;align-items:center}
+.land-rg-list a:hover{background:var(--surface-2)}
+.land-rg-list .rg-name{font-size:17px}
+.land-rg-list .rg-desc{font-size:14.5px;color:var(--ink-3)}
+.land-rg-list .rg-n{font-size:20px;font-weight:900;color:var(--ink)}
+.land-example .ex-note{font-size:14px}
+.land-example h3{font-size:20px;margin:16px 0 8px}
+.land-example p{font-size:17px;line-height:1.8}
+.land-example .ex-link,.btn-primary{display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:22px;border-radius:16px;background:var(--accent);color:#fff;font-size:17px;font-weight:700}
+.land-trust{display:flex;flex-direction:column;gap:22px}
+.land-trust h3{font-size:18px}
+.land-trust p{font-size:15.5px;line-height:1.7}
+.land-cta{margin:12px 0 0}
+.land-cta .btn-primary{background:var(--ink);color:var(--bg)}
+@media (max-width:640px){.land-rg-list a{grid-template-columns:minmax(0,1fr) auto}}
+
+/* 전체 종목 */
+.page-head{padding:40px 0 4px}
+.page-head h1{font-size:34px;font-weight:900;letter-spacing:-.02em}
+.page-head p{font-size:17px}
+.regime-tabs{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 0 6px;margin-top:16px;scrollbar-width:none}
+.regime-tabs::-webkit-scrollbar{display:none}
+.regime-tabs button{flex:none;min-height:44px;padding:0 18px;border:0;background:var(--line);font-size:15px;color:var(--ink-2)}
+.regime-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
+.regime-tabs button[aria-pressed="true"] .num{color:var(--bg);opacity:.8}
+.regime-tabs button i{display:none}
+.list-tools select,.filters select{height:44px;border:0;background:var(--surface);border-radius:12px;padding:0 12px}
+.chk{min-height:44px;display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.stock-row,.all-row{border-bottom:0;min-height:76px}
+.all-row:hover,.stock-row:hover{background:var(--surface-2)}
+.all-list,.stock-list{padding:8px 8px;overflow:hidden}
+.list-foot{font-size:14px}
+.more-btn{min-height:52px;border-radius:16px;border:0;background:var(--line);font-weight:700;width:100%;margin-top:10px}
+
+/* 종목 상세: 맨 위에 국면 한 줄을 크게 */
+.back-btn{min-height:44px;font-size:15.5px;margin-top:12px}
+.detail-head{margin:6px 0 4px;align-items:flex-start}
+.detail-head h1{font-size:30px;font-weight:900}
+.detail-head .meta{font-size:15px}
+.detail-price{margin-left:0;text-align:left;width:100%;margin-top:6px}
+.detail-price .p{font-size:36px;font-weight:900}
+.detail-price .c{font-size:18px}
+.verdict{margin-top:12px;padding:28px 24px;border:0;background:var(--surface)}
+.verdict .v-label{font-size:15px}
+.verdict .v-main{gap:6px 12px}
+.verdict .v-phase{font-size:clamp(32px,8vw,40px);font-weight:900}
+.verdict .v-since{font-size:17px;color:var(--ink-2)}
+.verdict .v-line{font-size:18px;line-height:1.75;margin-top:14px;color:var(--ink)}
+.detail-grid{grid-template-columns:minmax(0,1fr)}
+.chart-tools{gap:10px}
+.chart-note{font-size:14px}
+.commentary p{font-size:18px;line-height:1.85}
+.fold>summary,details.facts>summary{min-height:56px;display:flex;align-items:center;cursor:pointer}
+.check-list li{padding:12px 0;font-size:16.5px}
+.tl-list li{min-height:56px;font-size:16px}
+
+/* 바닥글 */
+footer.site{max-width:720px;border-top:0;padding:28px 20px 56px;font-size:14px;line-height:1.8}
+
+/* 목록 한 줄(모바일·좁은 화면): 이름·가격 / 국면·등락률 / 국면 기간·시가총액 */
+.all-row{grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"name price star" "badge chg star" "days cap star" "tags tags tags";row-gap:4px;column-gap:12px;padding:14px 16px;border-radius:16px}
+.all-row .c-name{grid-area:name;font-size:18px;font-weight:700}
+.all-row .c-name .code{display:block;font-size:13.5px;font-weight:400;color:var(--ink-3)}
+.all-row .c-badge{grid-area:badge}
+.all-row .c-price{grid-area:price;text-align:right;font-size:18px;font-weight:700}
+.all-row .c-chg{grid-area:chg;text-align:right;font-size:15px}
+.all-row .c-days{grid-area:days;text-align:left;font-size:14px;color:var(--ink-3)}
+.all-row .c-cap{grid-area:cap;text-align:right;font-size:14px;color:var(--ink-3)}
+.all-row .c-cap:not(:empty)::before{content:"시총 "}
+.all-row .c-star{grid-area:star}
+.all-row .c-tags{grid-area:tags}.all-row .c-tags:empty{display:none}
+.all-row .c-p52{display:none}
+.all-head{display:none}
+
+/* 넓은 화면: 전체 종목은 폭을 넓혀 열을 살린다(국면·국면 기간·시가총액·종가·등락률) */
+@media (min-width:900px){
+  body:has(.all-list) .wrap,body:has(.all-list) .topbar-in,body:has(.all-list) footer.site{max-width:1080px}
+  .all-head,.all-row{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px 110px 100px 120px 90px 44px;grid-template-areas:none;gap:12px;align-items:center;padding:12px 20px}
+  .all-head{font-size:13px;font-weight:700;color:var(--ink-3);border-bottom:1px solid var(--line);background:none}
+  .all-row .c-name,.all-row .c-badge,.all-row .c-price,.all-row .c-chg,.all-row .c-days,.all-row .c-cap,.all-row .c-star,.all-row .c-tags{grid-area:auto}
+  .all-row .c-days,.all-row .c-cap,.all-row .c-price,.all-row .c-chg{text-align:right}
+  .all-row .c-cap:not(:empty)::before{content:none}
+  .all-row .c-days{font-size:15px;color:var(--ink-2)}.all-row .c-cap{font-size:15px;color:var(--ink-2)}
+  .all-row .c-price{font-size:17px}
+  .all-row .c-star{grid-column:7;grid-row:1}
+  .all-row .c-tags{grid-column:1 / -1;grid-row:2}
+  .all-head span:nth-child(7),.all-head span:nth-child(8){display:none}
+  .all-head{display:grid}
+  .all-row .c-p52{display:none}
+}
+
+/* 랜딩: 차트 패턴 유형 목록 */
+.land-patterns{background:var(--surface);border-radius:var(--radius);padding:28px 24px;margin-top:12px}
+.land-patterns h2{font-size:24px;font-weight:900}
+.land-patterns>p{margin:6px 0 0}
+.pt-list{list-style:none;margin:14px 0 0;padding:0}
+.pt-item{display:flex;align-items:center;gap:16px;min-height:76px;margin:0 -12px;padding:10px 12px;border-radius:14px;color:var(--ink)}
+a.pt-item:hover{background:var(--surface-2)}
+.pt-glyph{flex:none;width:72px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--surface-2);color:var(--accent);padding:6px 8px}
+.pt-glyph svg{width:100%;height:100%;display:block}
+.pt-text{min-width:0}
+.pt-name{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
+.pt-desc{display:block;font-size:15px;line-height:1.6;color:var(--ink-2)}
+.pt-more{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:16px}
+
+/* 절제된 톤(2026-12-18): 레이아웃·글자 크기는 그대로 두고 둥근 모서리, 굵기, 채도, 장식을 줄인다 */
+:root{--radius:12px;--accent:#1f4fa3;--accent-soft:#e9eff8}
+.card,.panel,.verdict,.land-regimes,.land-example,.land-trust,.land-patterns{border:1px solid var(--line);border-radius:12px}
+.land-hero h1,.page-head h1,.detail-head h1,.verdict .v-phase,.detail-price .p{font-weight:800;letter-spacing:-.02em}
+.panel h2,.land-regimes h2,.land-example h2,.land-patterns h2{font-size:20px;font-weight:800}
+.land-hero h1{font-size:clamp(28px,6vw,36px)}
+.badge,.tag,.st{border-radius:6px}
+.regime-tabs button,.seg,.seg button{border-radius:8px}
+.regime-tabs{gap:6px}
+.land-search input,.gsearch input,.list-tools select,.filters select{border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
+.land-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.land-ribbon{height:8px;border-radius:4px}
+.land-example .ex-link,.btn-primary,.land-cta .btn-primary{border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;min-height:52px}
+.pt-more{border-radius:10px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.pt-glyph{border-radius:8px;color:var(--ink-2)}
+.all-row,a.pt-item,.land-rg-list a{border-radius:8px}
+.all-list,.stock-list{padding:4px}
+.more-btn{border-radius:10px;border:1px solid var(--line-strong);background:var(--surface)}
+.land-rg-list .rg-n{font-weight:800}

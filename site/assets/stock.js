@@ -8,7 +8,7 @@ const ticker = new URLSearchParams(location.search).get('t') || '';
 
 async function init() {
 if (!/^\d{6}$/.test(ticker)) {
-  app.innerHTML = '<div class="card empty" style="margin-top:30px">종목 코드가 없습니다. 위 검색창에서 종목을 찾아 주세요.</div>';
+  app.innerHTML = '<div class="card empty" style="margin-top:30px">종목 코드가 없습니다. 위 검색창에서 종목을 찾아 주십시오.</div>';
 } else {
   try {
     const s = await getJSON(`stocks/${ticker}.json`);
@@ -82,7 +82,7 @@ function render(s) {
       <div class="seg" role="group" aria-label="기간">
         ${[['60', '3개월'], ['120', '6개월'], ['250', '1년'], ['all', '전체']].map(([v, l]) => `<button type="button" data-range="${v}" aria-pressed="${v === '120'}">${l}</button>`).join('')}
       </div>
-      <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날이에요.${pats.length ? ' 점선은 패턴 넥라인이에요.' : ''}</span>
+      <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날입니다.${pats.length ? ' 점선은 패턴 넥라인입니다.' : ''}</span>
     </div>
     <div class="chart-box" id="chart"></div>
     <p class="src-line" style="margin-top:8px">${sourceText(s.data_source)} · 수정주가 일봉 · 휠·드래그로 확대·이동 · 차트: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView</a> Lightweight Charts</p>
@@ -93,14 +93,14 @@ function render(s) {
   <details class="card panel fold">
     <summary><h2>${R.ko} 판정 근거</h2><span class="panel-sub">판정에 쓰인 규칙과 기준일 값 · 규칙 ${esc(s.rule_ver)}</span></summary>
     <ul class="check-list">${checklist(r.code, c, ind).map(([ok, label, val]) => `<li><span class="mark ${ok ? 'yes' : 'no'}" aria-label="${ok ? '충족' : '미충족'}">${ok ? '✓' : '–'}</span><span>${label}</span><span class="val num">${val}</span></li>`).join('')}</ul>
-    <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않아요. <a href="guide.html">판정 기준 보기</a></p>
+    <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않습니다. <a href="guide.html">판정 기준 보기</a></p>
   </details>
 
   ${pats.length ? `<section class="card panel"><h2>패턴</h2><div class="panel-sub">3단 패턴 감지 결과</div>
     ${pats.map((p) => `<div class="pattern-block" style="margin-top:12px">
       <div style="display:flex;align-items:center;gap:8px"><strong>${PATTERN[p.pattern].ko}</strong><span class="st st-${p.status}">${STATUS[p.status]}</span></div>
       <div class="pattern-svg" style="padding:14px 18px;height:110px;max-width:340px">${patternGlyph(p.pattern, { w: 260, h: 80, neck: true })}</div>
-      <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시해요. 이후 방향을 말하지 않아요.</p>
+      <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시합니다. 이후 방향을 말하지 않습니다.</p>
     </div>`).join('')}</section>` : ''}
 
   ${timeline(runs, s.series.d.length)}
@@ -130,7 +130,7 @@ function render(s) {
 function commentary(s, rows) {
   const cm = s.commentary;
   if (!cm) return `<section class="card panel commentary"><div class="c-head"><h2>해설</h2><span class="c-sub">AI가 계산된 지표만 인용해 쓴 글</span></div>
-    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없어요. 해설은 국면이 바뀐 날 새로 써요.</p>${factsTable(rows)}</section>`;
+    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없습니다. 해설은 국면이 바뀐 날 새로 씁니다.</p>${factsTable(rows)}</section>`;
   const when = cm.today === false ? `${longMd(cm.date)} 국면이 바뀐 날 쓴 해설` : `${md(cm.date)} 장 마감 기준`;
   const facts = Object.entries(cm.facts || {}).filter(([, v]) => typeof v === 'number');
   let n = 0;
@@ -145,8 +145,8 @@ function commentary(s, rows) {
     <div class="c-head"><h2>해설</h2><span class="c-sub">${cm.source === 'template' ? '템플릿 문장 · ' : ''}${when}</span>
       ${cm.verified ? `<span class="verified-chip">✓ 숫자 ${n}개 검증 완료</span>` : ''}</div>
     <p>${body}</p>
-    ${n ? `<div class="verify-bar"><span>해설 속 파란 숫자를 누르면 어떤 입력 지표와 대조해 검증했는지 아래 검증 표에서 보여 줘요.</span></div>` : ''}
-    ${n ? '' : '<p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시해요.</p>'}
+    ${n ? `<div class="verify-bar"><span>해설 속 파란 숫자를 누르면 어떤 입력 지표와 대조해 검증했는지 아래 검증 표에서 보여 줍니다.</span></div>` : ''}
+    ${n ? '' : '<p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시합니다.</p>'}
     ${factsTable(rows)}
   </section>`;
 }
@@ -154,7 +154,7 @@ function commentary(s, rows) {
 // 숫자 검증 표: 해설이 인용할 수 있는 지표. 해설 아래에 접어 둔다
 function factsTable(rows) {
   return `<details class="facts" id="facts">
-    <summary>검증 보기 <span class="small muted">해설이 인용할 수 있는 숫자는 이 표 안에만 있어요</span></summary>
+    <summary>검증 보기 <span class="small muted">해설이 인용할 수 있는 숫자는 이 표 안에만 있습니다</span></summary>
     <table class="ind"><tbody>
       ${rows.map(([l, k, v, fk]) => `<tr${fk ? ` data-fact="${fk}"` : ''}><td>${l}<span class="ind-key">${k}</span></td><td class="num">${v}</td></tr>`).join('')}
     </tbody></table>

@@ -6,7 +6,7 @@ import { REGIME, won, cssVar } from './common.js';
 
 export const MA = { ma20: '#f79009', ma60: '#7a5af8', ma120: '#12b76a' };
 const MA_LABEL = { ma20: '20일', ma60: '60일', ma120: '120일' };
-const FONT = 'Pretendard Variable, Pretendard, -apple-system, system-ui, sans-serif';
+const FONT = 'IBM Plex Sans KR, Pretendard Variable, Pretendard, -apple-system, system-ui, sans-serif';
 const alpha = (hex, a) => /^#[0-9a-f]{6}$/i.test(hex) ? hex + Math.round(a * 255).toString(16).padStart(2, '0') : hex;
 
 export class CandleChart {
