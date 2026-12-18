@@ -80,6 +80,7 @@ def kospi_daily():
     def load_index(batch: dict) -> dict:
         """첫 화면 코스피 지수 차트용 지수 일봉. 실패해도 종목 배치는 계속 간다(batch_run 에 SKIP 과 사유로만 남김).
         금융위 「지수시세정보」 활용신청이 안 됐거나 응답이 바뀌면 지수 차트만 갱신되지 않는다."""
+        from kchart.collect.fsc import redact
         from kchart.collect.fsc_index import load_index as run
         as_of = _d(batch["dates"][-1])
         with audited(DAG_ID, "load_index", as_of) as (conn, res):
@@ -87,7 +88,7 @@ def kospi_daily():
                 res["rows"] = run(conn, as_of)
             except Exception as e:      # noqa: BLE001 - 지수 실패가 종목 판정을 막지 않게 한다
                 conn.rollback()
-                res["status"], res["note"] = "SKIP", ("지수 수집 실패(종목 배치는 계속): " + repr(e))[:400]
+                res["status"], res["note"] = "SKIP", ("지수 수집 실패(종목 배치는 계속): " + redact(repr(e)))[:400]
         return batch
 
     @task

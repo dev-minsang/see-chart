@@ -128,3 +128,10 @@ def test_index_parse_items():
     (r,) = parse_index(items)
     assert r[0] == "KOSPI" and r[1] == dt.date(2026, 12, 17) and r[5] == 2710.55
     assert r[6] == -12.3 and r[7] == -0.45 and r[8] == 350_000_000
+
+
+def test_redact_service_key():
+    from kchart.collect.fsc import redact
+    msg = "400 Bad Request for url: https://x/y?serviceKey=abc%2Bdef%3D%3D&resultType=json&idxNm=a"
+    out = redact(msg)
+    assert "abc" not in out and "serviceKey=***&resultType=json" in out

@@ -18,7 +18,7 @@ import time
 import requests
 
 from ..db import upsert
-from .fsc import _items, _key, _num
+from .fsc import _items, _key, _num, redact
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ def fetch_range(start: dt.date, end: dt.date, session: requests.Session | None =
             except (requests.RequestException, ValueError) as e:
                 if attempt == 2:
                     raise
-                log.warning("FSC 지수 %s p%s 실패(%s/3): %s", cond, page, attempt + 1, e)
+                log.warning("FSC 지수 %s p%s 실패(%s/3): %s", cond, page, attempt + 1, redact(e))
                 time.sleep(3 * (attempt + 1))
         out += items
         if page * ROWS >= total or not items:
@@ -89,9 +89,34 @@ def load_index(conn, as_of: dt.date, session: requests.Session | None = None) ->
     return upsert(conn, "market_index_daily", COLS, rows) if rows else 0
 
 
-if __name__ == "__main__":      # 키 확인용: 최근 10일 응답을 그대로 보여 준다
+CANDIDATE_URLS = [
+    "https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex",
+    "https://apis.data.go.kr/1160100/GetMarketIndexInfoService/getStockMarketIndex",
+    "https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V2/getStockMarketIndex_V2",
+]
+
+
+def probe() -> None:
+    """키 확인용: 후보 주소를 차례로 불러 상태 코드와 응답 앞부분을 보여 준다(인증키는 가린다).
+    응답이 오는 주소를 찾으면 FSC_INDEX_URL 에 그 주소를 넣는다."""
     today = dt.date.today()
-    got = fetch_range(today - dt.timedelta(days=10), today)
-    print(f"{len(got)}건")
-    for it in got[-3:]:
-        print({k: it.get(k) for k in ("basDt", "idxNm", "clpr", "vs", "fltRt")})
+    base = {"serviceKey": _key(), "resultType": "json", "numOfRows": 3, "pageNo": 1, "idxNm": API_NAME,
+            "beginBasDt": (today - dt.timedelta(days=10)).strftime("%Y%m%d"),
+            "endBasDt": (today + dt.timedelta(days=1)).strftime("%Y%m%d")}
+    for url in [index_url()] + [u for u in CANDIDATE_URLS if u != index_url()]:
+        try:
+            r = requests.get(url, params=base, timeout=30)
+            body = redact(r.text[:300].replace("\n", " "))
+            print(f"[{r.status_code}] {url}\n    {body}")
+            if r.ok:
+                items, total = _items(r.json())
+                print(f"    -> 총 {total}건, 마지막 항목:",
+                      {k: items[-1].get(k) for k in ("basDt", "idxNm", "clpr", "vs", "fltRt")} if items else "없음")
+                return
+        except Exception as e:      # noqa: BLE001
+            print(f"[오류] {url}\n    {redact(e)}")
+    print("응답이 오는 주소를 찾지 못했습니다. 위 응답 내용을 확인하세요.")
+
+
+if __name__ == "__main__":
+    probe()
