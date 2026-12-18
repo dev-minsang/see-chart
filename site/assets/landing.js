@@ -1,7 +1,16 @@
 // 첫 화면: 무엇을 하는 사이트인지 보여 주고 종목 검색으로 보낸다.
 // 둘러보기(국면별 목록·바뀐 종목·이벤트)는 전체 종목 화면이 맡는다.
 import { getJSON, mountChrome, setMeta, fail, esc, badge, daysText, bindSearch, ICON_SEARCH,
-  REGIME, REGIME_ORDER } from './common.js';
+  REGIME, REGIME_ORDER, patternGlyph } from './common.js';
+
+// 차트 패턴 유형 소개. 컵앤핸들은 아직 감지하지 않아 '준비 중'으로만 보여 준다
+const PATTERN_INTRO = [
+  ['DOUBLE_BOTTOM', '쌍바닥', '하락한 뒤 비슷한 저점을 두 번 찍고 올라서려는 모양이에요.'],
+  ['DOUBLE_TOP', '쌍봉', '오른 뒤 비슷한 고점을 두 번 찍고 내려서려는 모양이에요.'],
+  ['HEAD_SHOULDERS', '헤드앤숄더', '가운데 고점(머리)이 양옆 고점(어깨)보다 높은 세 봉우리 모양이에요.'],
+  ['TRIANGLE', '삼각수렴', '고점은 낮아지고 저점은 높아지며 변동폭이 좁아지는 모양이에요.'],
+  ['CUP_HANDLE', '컵앤핸들', '둥근 컵 모양으로 바닥을 다진 뒤 작게 쉬어 가는 손잡이가 붙는 모양이에요.', true],
+];
 
 mountChrome('home', { search: false });
 const app = document.getElementById('app');
@@ -33,6 +42,16 @@ function render(sum, all) {
     <ul class="land-rg-list">${REGIME_ORDER.map((k) => `<li class="ph-${k}">
       <a href="/stocks?regime=${k}"><span class="rg-name">${REGIME[k].arrow} ${REGIME[k].ko}</span><span class="rg-desc">${REGIME[k].desc}</span><span class="rg-n num">${cnt(k).toLocaleString()}종목</span></a>
     </li>`).join('')}</ul>
+  </section>
+
+  <section class="land-patterns" aria-labelledby="pt-h">
+    <h2 id="pt-h">차트 패턴 유형</h2>
+    <p class="small muted">차트에 나타나는 대표 모양이에요. 모양이 보인다는 사실만 알려 드리고, 이후 방향은 말하지 않아요.</p>
+    <ul class="pt-list">${PATTERN_INTRO.map(([k, ko, d, soon]) => `<li>${soon ? '<div class="pt-item">' : `<a class="pt-item" href="patterns.html#${k}">`}
+      <span class="pt-glyph" aria-hidden="true">${patternGlyph(k, { w: 72, h: 40 })}</span>
+      <span class="pt-text"><span class="pt-name">${ko}${soon ? '<span class="tag">준비 중</span>' : ''}</span><span class="pt-desc">${d}</span></span>
+    ${soon ? '</div>' : '</a>'}</li>`).join('')}</ul>
+    <a class="pt-more" href="patterns.html">패턴이 보이는 종목 찾아보기</a>
   </section>
 
   ${fx && fs ? `<section class="land-example card" aria-labelledby="ex-h">

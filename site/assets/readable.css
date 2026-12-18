@@ -124,3 +124,17 @@ footer.site{max-width:720px;border-top:0;padding:28px 20px 56px;font-size:14px;l
 .all-row .c-star{grid-area:star}
 .all-row .c-tags{grid-area:tags}.all-row .c-tags:empty{display:none}
 .all-row .c-days,.all-row .c-cap,.all-row .c-p52{display:none}
+
+/* 랜딩: 차트 패턴 유형 목록 */
+.land-patterns{background:var(--surface);border-radius:var(--radius);padding:28px 24px;margin-top:12px}
+.land-patterns h2{font-size:24px;font-weight:900}
+.land-patterns>p{margin:6px 0 0}
+.pt-list{list-style:none;margin:14px 0 0;padding:0}
+.pt-item{display:flex;align-items:center;gap:16px;min-height:76px;margin:0 -12px;padding:10px 12px;border-radius:14px;color:var(--ink)}
+a.pt-item:hover{background:var(--surface-2)}
+.pt-glyph{flex:none;width:72px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--surface-2);color:var(--accent);padding:6px 8px}
+.pt-glyph svg{width:100%;height:100%;display:block}
+.pt-text{min-width:0}
+.pt-name{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
+.pt-desc{display:block;font-size:15px;line-height:1.6;color:var(--ink-2)}
+.pt-more{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:16px}
