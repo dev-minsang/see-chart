@@ -3,13 +3,12 @@
 import { getJSON, mountChrome, setMeta, fail, esc, badge, daysText, bindSearch, ICON_SEARCH,
   REGIME, REGIME_ORDER, patternGlyph } from './common.js';
 
-// 차트 패턴 유형 소개. 컵앤핸들은 아직 감지하지 않아 '준비 중'으로만 보여 준다
+// 차트 패턴 유형 소개: 지금 감지하는 4가지만 보여 준다
 const PATTERN_INTRO = [
   ['DOUBLE_BOTTOM', '쌍바닥', '하락한 뒤 비슷한 저점을 두 번 찍고 올라서려는 모양이에요.'],
   ['DOUBLE_TOP', '쌍봉', '오른 뒤 비슷한 고점을 두 번 찍고 내려서려는 모양이에요.'],
   ['HEAD_SHOULDERS', '헤드앤숄더', '가운데 고점(머리)이 양옆 고점(어깨)보다 높은 세 봉우리 모양이에요.'],
   ['TRIANGLE', '삼각수렴', '고점은 낮아지고 저점은 높아지며 변동폭이 좁아지는 모양이에요.'],
-  ['CUP_HANDLE', '컵앤핸들', '둥근 컵 모양으로 바닥을 다진 뒤 작게 쉬어 가는 손잡이가 붙는 모양이에요.', true],
 ];
 
 mountChrome('home', { search: false });
@@ -47,10 +46,10 @@ function render(sum, all) {
   <section class="land-patterns" aria-labelledby="pt-h">
     <h2 id="pt-h">차트 패턴 유형</h2>
     <p class="small muted">차트에 나타나는 대표 모양이에요. 모양이 보인다는 사실만 알려 드리고, 이후 방향은 말하지 않아요.</p>
-    <ul class="pt-list">${PATTERN_INTRO.map(([k, ko, d, soon]) => `<li>${soon ? '<div class="pt-item">' : `<a class="pt-item" href="patterns.html#${k}">`}
+    <ul class="pt-list">${PATTERN_INTRO.map(([k, ko, d]) => `<li><a class="pt-item" href="patterns.html#${k}">
       <span class="pt-glyph" aria-hidden="true">${patternGlyph(k, { w: 72, h: 40 })}</span>
-      <span class="pt-text"><span class="pt-name">${ko}${soon ? '<span class="tag">준비 중</span>' : ''}</span><span class="pt-desc">${d}</span></span>
-    ${soon ? '</div>' : '</a>'}</li>`).join('')}</ul>
+      <span class="pt-text"><span class="pt-name">${ko}</span><span class="pt-desc">${d}</span></span>
+    </a></li>`).join('')}</ul>
     <a class="pt-more" href="patterns.html">패턴이 보이는 종목 찾아보기</a>
   </section>
 

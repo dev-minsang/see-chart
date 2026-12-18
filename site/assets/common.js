@@ -119,7 +119,6 @@ export function patternGlyph(code, { w = 120, h = 40, neck = false } = {}) {
     DOUBLE_TOP: [[0, 35], [25, 5], [50, 25], [75, 5], [100, 35]],
     HEAD_SHOULDERS: [[0, 35], [17, 15], [33, 26], [50, 3], [67, 26], [83, 15], [100, 37]],
     TRIANGLE: [[0, 3], [15, 37], [32, 9], [48, 31], [63, 14], [77, 26], [90, 19], [100, 4]],
-    CUP_HANDLE: [[0, 6], [10, 15], [22, 29], [38, 35], [55, 32], [70, 19], [82, 7], [88, 13], [94, 17], [100, 4]],
   }[code] || [];
   const pts = P.map(([x, y]) => `${(x / 100) * w},${(y / 40) * h}`).join(' ');
   const ny = { DOUBLE_BOTTOM: 15, DOUBLE_TOP: 25, HEAD_SHOULDERS: 26 }[code];
