@@ -63,7 +63,7 @@ function render(s) {
     .map((x) => ({ d: x.start, regime: x.regime, text: REGIME[x.regime]?.ko ?? '' }));
 
   app.innerHTML = `
-  <a class="back-btn" href="index.html">← 오늘의 국면으로</a>
+  <a class="back-btn" href="index.html">← 최신 국면으로</a>
   <div class="detail-head">
     <div><h1>${esc(s.name)}</h1><div class="meta"><span>${s.ticker} · 코스피 보통주 · ${dot(s.asof)} 종가</span>${starButton(s.ticker, s.name, { label: true })}</div></div>
     <div class="detail-price"><div class="p num">${won(c)}원</div><div class="c">${pct(s.last.chg_pct)} <span class="small" style="color:var(--ink-3)">(전일 대비)</span></div></div>

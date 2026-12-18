@@ -131,7 +131,7 @@ export { ICON_SEARCH };
 const ICON_THEME = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
 export function mountChrome(active) {
-  const nav = [['index.html', '오늘의 국면', 'home'], ['stocks.html', '전체 종목', 'stocks'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
+  const nav = [['index.html', '최신 국면', 'home'], ['stocks.html', '전체 종목', 'stocks'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
   const head = document.createElement('header');
   head.className = 'topbar';
   head.innerHTML = `<div class="topbar-in">
@@ -149,7 +149,7 @@ export function mountChrome(active) {
 
   const foot = document.createElement('footer');
   foot.className = 'site';
-  foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 무광고</div>
+  foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 예측·추천 아님</div>
     <div id="foot-src"></div>
     <div>과거 일봉을 공개된 규칙으로 분류한 결과이며 투자 권유·예측·추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 쓰고, 투자 판단과 책임은 이용자에게 있습니다.</div>
     <div id="foot-meta"></div>
