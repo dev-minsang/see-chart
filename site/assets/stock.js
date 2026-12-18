@@ -82,7 +82,7 @@ function render(s) {
           <div class="seg" role="group" aria-label="기간">
             ${[['60', '3개월'], ['120', '6개월'], ['250', '1년'], ['all', '전체']].map(([v, l]) => `<button type="button" data-range="${v}" aria-pressed="${v === '120'}">${l}</button>`).join('')}
           </div>
-          <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날이에요.${pats.length ? ' 점선은 패턴 넥라인입니다.' : ''}</span>
+          <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날이에요.${pats.length ? ' 점선은 패턴 넥라인이에요.' : ''}</span>
         </div>
         <div class="chart-box" id="chart"></div>
         <p class="src-line" style="margin-top:8px">${sourceText(s.data_source)} · 수정주가 일봉 · 휠·드래그로 확대·이동 · 차트: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView</a> Lightweight Charts</p>
@@ -93,7 +93,7 @@ function render(s) {
 
     <aside class="side-stack">
       <section class="card panel">
-        <h2>왜 ${R.ko}인가</h2>
+        <h2>${R.ko} 판정 근거</h2>
         <div class="panel-sub">판정에 쓰인 규칙과 오늘 값 · 규칙 ${esc(s.rule_ver)}</div>
         <ul class="check-list">${checklist(r.code, c, ind).map(([ok, label, val]) => `<li><span class="mark ${ok ? 'yes' : 'no'}" aria-label="${ok ? '충족' : '미충족'}">${ok ? '✓' : '–'}</span><span>${label}</span><span class="val num">${val}</span></li>`).join('')}</ul>
         <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않아요. <a href="guide.html">전체 판정 기준</a></p>
@@ -102,7 +102,7 @@ function render(s) {
         ${pats.map((p) => `<div class="pattern-block" style="margin-top:12px">
           <div style="display:flex;align-items:center;gap:8px"><strong>${PATTERN[p.pattern].ko}</strong><span class="st st-${p.status}">${STATUS[p.status]}</span></div>
           <div class="pattern-svg" style="padding:14px 18px;height:110px">${patternGlyph(p.pattern, { w: 260, h: 80, neck: true })}</div>
-          <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시합니다. 이후 방향을 말하지 않아요.</p>
+          <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시해요. 이후 방향을 말하지 않아요.</p>
         </div>`).join('')}</section>` : ''}
       <details class="card panel facts" id="facts">
         <summary><h2>숫자 검증</h2><span class="panel-sub">해설이 인용할 수 있는 숫자는 이 표 안에만 있어요</span></summary>
@@ -137,7 +137,7 @@ function render(s) {
 function commentary(s) {
   const cm = s.commentary;
   if (!cm) return `<section class="card panel commentary"><div class="c-head"><h2>해설</h2><span class="c-sub">AI가 계산된 지표만 인용해 쓴 글</span></div>
-    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없어요. 해설은 국면이 바뀐 날 새로 씁니다.</p></section>`;
+    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없어요. 해설은 국면이 바뀐 날 새로 써요.</p></section>`;
   const when = cm.today === false ? `${longMd(cm.date)} 국면이 바뀐 날 쓴 해설` : `${md(cm.date)} 장 마감 기준`;
   const facts = Object.entries(cm.facts || {}).filter(([, v]) => typeof v === 'number');
   let n = 0;
@@ -153,8 +153,8 @@ function commentary(s) {
       ${cm.verified ? `<span class="verified-chip">✓ 숫자 ${n}개 검증 완료</span>` : ''}</div>
     <h3>${esc(cm.title)}</h3>
     <p>${body}</p>
-    ${n ? `<div class="verify-bar"><span class="tick" aria-hidden="true">✓</span><span>해설 속 <b>파란 숫자</b>를 눌러 보세요. 어떤 입력 지표와 대조해 검증했는지 숫자 검증 표에서 보여 줍니다.</span></div>` : ''}
-    <p class="c-foot">판정은 수치 규칙이 하고, LLM은 판정에 관여하지 않습니다. 해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시합니다.</p>
+    ${n ? `<div class="verify-bar"><span class="tick" aria-hidden="true">✓</span><span>해설 속 <b>파란 숫자</b>를 눌러 보세요. 어떤 입력 지표와 대조해 검증했는지 숫자 검증 표에서 보여 줘요.</span></div>` : ''}
+    <p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시해요.</p>
   </section>`;
 }
 

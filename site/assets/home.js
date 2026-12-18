@@ -45,7 +45,7 @@ function render(sum, all) {
   <section class="hero">
     <div class="date-line"><span>${asofLine(sum)}</span><span class="tag">예측·추천 아님 · 국면 진단만</span></div>
     <h1>${esc(headline(sum))}</h1>
-    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 분류했습니다. 오늘 국면이 바뀐 종목은 ${sum.regime_changed}개예요.</p>
+    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 분류했어요. 오늘 국면이 바뀐 종목은 ${sum.regime_changed}개예요.</p>
   </section>
 
   <div id="watch"></div>
@@ -79,7 +79,7 @@ function render(sum, all) {
     ${changed.length ? `<div class="stock-head"><span>종목</span><span>이전 → 지금</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>해설</span><span class="r">최근 60일</span></div>
     ${changed.map(row).join('')}` : '<div class="empty">오늘은 국면이 바뀐 종목이 없어요. 아래 이벤트나 <a href="stocks.html">전체 종목</a>을 둘러보세요.</div>'}
   </div>
-  <p class="list-foot">해설은 국면이 바뀐 날에만 새로 씁니다. 종목을 누르면 판정 근거와 해설 전문을 볼 수 있어요.</p>
+  <p class="list-foot">해설은 국면이 바뀐 날에만 새로 써요. 종목을 누르면 판정 근거와 해설 전문을 볼 수 있어요.</p>
 
   <div class="list-tools">
     <h2>오늘의 이벤트 <span class="num" id="ev-n"></span></h2>
@@ -90,7 +90,7 @@ function render(sum, all) {
     ${patKeys.map((k) => `<button type="button" class="tag pat" data-ev="p:${k}" aria-pressed="false">${PATTERN[k].ko}<span class="cnt">${patToday(k)}</span></button>`).join('')}
   </div>
   <div class="card stock-list" id="ev-list"></div>
-  <p class="list-foot">급등·신고가 같은 이벤트는 그날 일봉에서 확인된 사실입니다. 이후 방향을 뜻하지 않아요. <a href="patterns.html">패턴 탐색</a></p>`;
+  <p class="list-foot">급등·신고가 같은 이벤트는 그날 일봉에서 확인된 사실이에요. 이후 방향을 뜻하지 않아요. <a href="patterns.html">패턴 탐색</a></p>`;
 
   function row(c) {
     return `
