@@ -5,7 +5,7 @@ RUN := $(DC) --profile tools run --rm tools
 
 .PHONY: env build db up down ps logs shell check-fsc fsc-compare validate validate-report pages-project pages-check \
         site-export site-preview deploy deploy-only \
-        commentary-plan commentary-submit commentary-collect compare-models test
+        commentary-plan commentary-submit commentary-collect compare-backfill compare-models test
 
 env:               ## .env 준비(없으면 복사, 내부 비밀번호 랜덤 생성)
 	python3 scripts/init_env.py
@@ -61,14 +61,17 @@ deploy:            ## 실데이터 JSON 내보내기 + Cloudflare Pages 배포
 deploy-only:       ## 내보내기 없이 이미 만든 JSON 그대로 배포
 	$(RUN) python scripts/publish_site.py deploy --skip-export
 
-commentary-plan:   ## 과거 해설 백필: 대상 집계 + 시험 5건(비용 거의 없음)
-	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80} $${START:+--start $$START} $${END:+--end $$END}
+commentary-plan:   ## 과거 해설 백필: 대상 집계 + 시험 5건. START= END= 기간, NAME=haiku ALL=1 은 모델 비교용 별도 실행
+	$(RUN) python scripts/commentary_backfill.py plan --budget $${BUDGET:-80} $${START:+--start $$START} $${END:+--end $$END} $${NAME:+--run $$NAME} $${ALL:+--all}
 
 commentary-submit: ## 예산만큼 Message Batches 제출
-	$(RUN) python scripts/commentary_backfill.py submit --budget $${BUDGET:-80}
+	$(RUN) python scripts/commentary_backfill.py submit --budget $${BUDGET:-80} $${NAME:+--run $$NAME}
 
 commentary-collect: ## 끝난 배치 결과를 검증해 DB·JSONL 저장(다시 실행해도 안전)
-	$(RUN) python scripts/commentary_backfill.py collect
+	$(RUN) python scripts/commentary_backfill.py collect $${NAME:+--run $$NAME}
+
+compare-backfill:  ## 두 백필 결과 비교(API 호출 없음). A= B= 로 JSONL 경로 지정
+	$(RUN) python scripts/compare_datasets.py $${A:-out/commentary_backfill/dataset.jsonl} $${B:-out/commentary_backfill_haiku/dataset.jsonl}
 
 MODELS ?= mistral:mistral-large-latest claude-haiku-5-5
 compare-models:    ## 백필(Sonnet) 해설과 같은 입력으로 다른 모델 비교. MODELS="..." N=20
