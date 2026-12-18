@@ -158,3 +158,23 @@ a.pt-item:hover{background:var(--surface-2)}
 .pt-name{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
 .pt-desc{display:block;font-size:15px;line-height:1.6;color:var(--ink-2)}
 .pt-more{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:16px}
+
+/* 절제된 톤(2026-12-18): 레이아웃·글자 크기는 그대로 두고 둥근 모서리, 굵기, 채도, 장식을 줄인다 */
+:root{--radius:12px;--accent:#1f4fa3;--accent-soft:#e9eff8}
+.card,.panel,.verdict,.land-regimes,.land-example,.land-trust,.land-patterns{border:1px solid var(--line);border-radius:12px}
+.land-hero h1,.page-head h1,.detail-head h1,.verdict .v-phase,.detail-price .p{font-weight:800;letter-spacing:-.02em}
+.panel h2,.land-regimes h2,.land-example h2,.land-patterns h2{font-size:20px;font-weight:800}
+.land-hero h1{font-size:clamp(28px,6vw,36px)}
+.badge,.tag,.st{border-radius:6px}
+.regime-tabs button,.seg,.seg button{border-radius:8px}
+.regime-tabs{gap:6px}
+.land-search input,.gsearch input,.list-tools select,.filters select{border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
+.land-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.land-ribbon{height:8px;border-radius:4px}
+.land-example .ex-link,.btn-primary,.land-cta .btn-primary{border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;min-height:52px}
+.pt-more{border-radius:10px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.pt-glyph{border-radius:8px;color:var(--ink-2)}
+.all-row,a.pt-item,.land-rg-list a{border-radius:8px}
+.all-list,.stock-list{padding:4px}
+.more-btn{border-radius:10px;border:1px solid var(--line-strong);background:var(--surface)}
+.land-rg-list .rg-n{font-weight:800}
