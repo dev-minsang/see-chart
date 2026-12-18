@@ -11,7 +11,7 @@ const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const state = {
   regime: pick(qs.get('regime'), REGIME_ORDER, ''),
   ev: qs.get('ev') || '',
-  days: pick(qs.get('days'), ['', '5', '20', '60+'], ''),
+  days: pick(qs.get('days'), ['', '1', '5', '20', '60+'], ''),
   sort: pick(qs.get('sort'), ['new', 'old', 'name', 'p52'], 'new'),
   view: pick(qs.get('view'), ['list', 'map'], 'list'),
   mine: qs.get('mine') === '1',
@@ -50,7 +50,7 @@ function render(sum, all) {
 
   <div class="filters">
     <label><span>이벤트</span><select id="f-ev"><option value="">전체</option><option value="any">이벤트 있는 종목</option>${tagKeys.map((k) => `<option value="${k}">${TAG[k]}</option>`).join('')}</select></label>
-    <label><span>국면 기간</span><select id="f-days"><option value="">전체</option><option value="5">5거래일 이내</option><option value="20">20거래일 이내</option><option value="60+">60거래일 넘게</option></select></label>
+    <label><span>국면 기간</span><select id="f-days"><option value="">전체</option><option value="1">전환 첫날</option><option value="5">5거래일 이내</option><option value="20">20거래일 이내</option><option value="60+">60거래일 넘게</option></select></label>
     <label><span>정렬</span><select id="f-sort"><option value="new">국면이 막 바뀐 순</option><option value="old">국면이 오래된 순</option><option value="p52">52주 위치 높은 순</option><option value="name">이름 순</option></select></label>
     <label class="chk"><input type="checkbox" id="f-mine"${state.mine ? ' checked' : ''}><span>내 종목만</span></label>
     <div class="seg" role="group" aria-label="보기 방식" style="margin-left:auto">
@@ -72,6 +72,7 @@ function render(sum, all) {
     if (state.regime) list = list.filter((s) => s.r === state.regime);
     if (state.ev === 'any') list = list.filter((s) => s.tg?.length);
     else if (state.ev) list = list.filter((s) => s.tg?.includes(state.ev));
+    if (state.days === '1') list = list.filter((s) => s.d != null && s.d <= 1);
     if (state.days === '5') list = list.filter((s) => s.d != null && s.d <= 5);
     if (state.days === '20') list = list.filter((s) => s.d != null && s.d <= 20);
     if (state.days === '60+') list = list.filter((s) => s.d != null && s.d > 60);

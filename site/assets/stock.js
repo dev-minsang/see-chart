@@ -50,11 +50,9 @@ function render(s) {
   ];
   const R = REGIME[r.code] || REGIME.NA;
   const runs = regimeRuns(s.series);
-  const prevRun = runs.length > 1 ? runs.at(-2) : null;
   const since = r.changed_today
     ? `${longMd(s.asof)} ${REGIME[r.prev]?.ko ?? ''}에서 전환`
     : [r.since ? `${longMd(r.since)}부터` : '', r.days ? daysText(r.days) : ''].filter(Boolean).join(' ');
-  const prevText = prevRun ? `직전 ${REGIME[prevRun.regime]?.ko ?? ''} (${md(prevRun.start)} ~ ${md(prevRun.end)})` : '';
   // 국면이 바뀐 날마다 차트에 직접 붙이는 주석
   // 5거래일 미만으로 스친 국면은 띠로만 보여 주고 주석은 생략(라벨 겹침 방지). 지금 국면은 항상 표시.
   const NOTE_MIN_DAYS = 5;
@@ -62,55 +60,50 @@ function render(s) {
     .filter((x, i, a) => x.n >= NOTE_MIN_DAYS || i === a.length - 1)
     .map((x) => ({ d: x.start, regime: x.regime, text: REGIME[x.regime]?.ko ?? '' }));
 
+  // ① 국면 요약에 붙이는 한 줄: 해설 제목(첫 문장)이 있으면 그것, 없으면 국면 설명. 해설 칸에는 본문만 둔다
+  const lead = s.commentary?.title || R.read;
+
   app.innerHTML = `
-  <a class="back-btn" href="index.html">← 최신 국면으로</a>
+  <div class="detail-one">
+  <a class="back-btn" href="stocks.html">← 전체 종목</a>
   <div class="detail-head">
     <div><h1>${esc(s.name)}</h1><div class="meta"><span>${s.ticker} · 코스피 보통주 · ${dot(s.asof)} 종가</span>${starButton(s.ticker, s.name, { label: true })}</div></div>
     <div class="detail-price"><div class="p num">${won(c)}원</div><div class="c">${pct(s.last.chg_pct)} <span class="small" style="color:var(--ink-3)">(전일 대비)</span></div></div>
   </div>
 
   <section class="verdict ph-${r.code}" aria-label="현재 국면 진단">
-    <div class="v-main"><span class="v-label">현재 국면</span><span class="v-phase">${R.arrow} ${R.ko}</span>${since ? `<span class="v-since">${since}</span>` : ''}${prevText ? `<span class="v-prev">${prevText}</span>` : ''}</div>
-    <p class="v-line">${R.read}</p>
+    <div class="v-main"><span class="v-label">현재 국면</span><span class="v-phase">${R.arrow} ${R.ko}</span>${since ? `<span class="v-since">${since}</span>` : ''}</div>
+    <p class="v-line">${esc(lead)}</p>
     ${tags.length ? `<div class="v-tags">${tags.join('')}</div>` : ''}
   </section>
 
-  <div class="detail-grid">
-    <div>
-      <section class="card panel" aria-label="일봉 차트">
-        <div class="chart-tools">
-          <div class="seg" role="group" aria-label="기간">
-            ${[['60', '3개월'], ['120', '6개월'], ['250', '1년'], ['all', '전체']].map(([v, l]) => `<button type="button" data-range="${v}" aria-pressed="${v === '120'}">${l}</button>`).join('')}
-          </div>
-          <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날이에요.${pats.length ? ' 점선은 패턴 넥라인이에요.' : ''}</span>
-        </div>
-        <div class="chart-box" id="chart"></div>
-        <p class="src-line" style="margin-top:8px">${sourceText(s.data_source)} · 수정주가 일봉 · 휠·드래그로 확대·이동 · 차트: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView</a> Lightweight Charts</p>
-      </section>
-      ${timeline(runs, s.series.d.length)}
-      ${commentary(s)}
+  <section class="card panel" aria-label="일봉 차트">
+    <div class="chart-tools">
+      <div class="seg" role="group" aria-label="기간">
+        ${[['60', '3개월'], ['120', '6개월'], ['250', '1년'], ['all', '전체']].map(([v, l]) => `<button type="button" data-range="${v}" aria-pressed="${v === '120'}">${l}</button>`).join('')}
+      </div>
+      <span class="chart-note">선 끝 이름표가 이동평균선(20·60·120일)이고, ▼ 표시는 국면이 바뀐 날이에요.${pats.length ? ' 점선은 패턴 넥라인이에요.' : ''}</span>
     </div>
+    <div class="chart-box" id="chart"></div>
+    <p class="src-line" style="margin-top:8px">${sourceText(s.data_source)} · 수정주가 일봉 · 휠·드래그로 확대·이동 · 차트: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView</a> Lightweight Charts</p>
+  </section>
 
-    <aside class="side-stack">
-      <section class="card panel">
-        <h2>${R.ko} 판정 근거</h2>
-        <div class="panel-sub">판정에 쓰인 규칙과 기준일 값 · 규칙 ${esc(s.rule_ver)}</div>
-        <ul class="check-list">${checklist(r.code, c, ind).map(([ok, label, val]) => `<li><span class="mark ${ok ? 'yes' : 'no'}" aria-label="${ok ? '충족' : '미충족'}">${ok ? '✓' : '–'}</span><span>${label}</span><span class="val num">${val}</span></li>`).join('')}</ul>
-        <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않아요. <a href="guide.html">전체 판정 기준</a></p>
-      </section>
-      ${pats.length ? `<section class="card panel"><h2>패턴</h2><div class="panel-sub">3단 패턴 감지 결과</div>
-        ${pats.map((p) => `<div class="pattern-block" style="margin-top:12px">
-          <div style="display:flex;align-items:center;gap:8px"><strong>${PATTERN[p.pattern].ko}</strong><span class="st st-${p.status}">${STATUS[p.status]}</span></div>
-          <div class="pattern-svg" style="padding:14px 18px;height:110px">${patternGlyph(p.pattern, { w: 260, h: 80, neck: true })}</div>
-          <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시해요. 이후 방향을 말하지 않아요.</p>
-        </div>`).join('')}</section>` : ''}
-      <details class="card panel facts" id="facts">
-        <summary><h2>숫자 검증</h2><span class="panel-sub">해설이 인용할 수 있는 숫자는 이 표 안에만 있어요</span></summary>
-        <table class="ind"><tbody>
-          ${rows.map(([l, k, v, fk]) => `<tr${fk ? ` data-fact="${fk}"` : ''}><td>${l}<span class="ind-key">${k}</span></td><td class="num">${v}</td></tr>`).join('')}
-        </tbody></table>
-      </details>
-    </aside>
+  ${commentary(s, rows)}
+
+  <details class="card panel fold">
+    <summary><h2>${R.ko} 판정 근거</h2><span class="panel-sub">판정에 쓰인 규칙과 기준일 값 · 규칙 ${esc(s.rule_ver)}</span></summary>
+    <ul class="check-list">${checklist(r.code, c, ind).map(([ok, label, val]) => `<li><span class="mark ${ok ? 'yes' : 'no'}" aria-label="${ok ? '충족' : '미충족'}">${ok ? '✓' : '–'}</span><span>${label}</span><span class="val num">${val}</span></li>`).join('')}</ul>
+    <p class="small" style="color:var(--ink-3);margin:12px 0 0">수치 규칙으로 판정하며 AI는 판정에 관여하지 않아요. <a href="guide.html">판정 기준 보기</a></p>
+  </details>
+
+  ${pats.length ? `<section class="card panel"><h2>패턴</h2><div class="panel-sub">3단 패턴 감지 결과</div>
+    ${pats.map((p) => `<div class="pattern-block" style="margin-top:12px">
+      <div style="display:flex;align-items:center;gap:8px"><strong>${PATTERN[p.pattern].ko}</strong><span class="st st-${p.status}">${STATUS[p.status]}</span></div>
+      <div class="pattern-svg" style="padding:14px 18px;height:110px;max-width:340px">${patternGlyph(p.pattern, { w: 260, h: 80, neck: true })}</div>
+      <p class="pattern-state">${patternState(p)}<br>패턴은 형태가 감지됐다는 사실까지만 표시해요. 이후 방향을 말하지 않아요.</p>
+    </div>`).join('')}</section>` : ''}
+
+  ${timeline(runs, s.series.d.length)}
   </div>`;
 
   // pattern-svg 안 svg 크기
@@ -134,10 +127,10 @@ function render(s) {
   }));
 }
 
-function commentary(s) {
+function commentary(s, rows) {
   const cm = s.commentary;
   if (!cm) return `<section class="card panel commentary"><div class="c-head"><h2>해설</h2><span class="c-sub">AI가 계산된 지표만 인용해 쓴 글</span></div>
-    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없어요. 해설은 국면이 바뀐 날 새로 써요.</p></section>`;
+    <p style="color:var(--ink-2);font-size:15px">이 국면에 대한 해설이 아직 없어요. 해설은 국면이 바뀐 날 새로 써요.</p>${factsTable(rows)}</section>`;
   const when = cm.today === false ? `${longMd(cm.date)} 국면이 바뀐 날 쓴 해설` : `${md(cm.date)} 장 마감 기준`;
   const facts = Object.entries(cm.facts || {}).filter(([, v]) => typeof v === 'number');
   let n = 0;
@@ -151,11 +144,21 @@ function commentary(s) {
   return `<section class="card panel commentary">
     <div class="c-head"><h2>해설</h2><span class="c-sub">${cm.source === 'template' ? '템플릿 문장 · ' : ''}${when}</span>
       ${cm.verified ? `<span class="verified-chip">✓ 숫자 ${n}개 검증 완료</span>` : ''}</div>
-    <h3>${esc(cm.title)}</h3>
     <p>${body}</p>
-    ${n ? `<div class="verify-bar"><span>해설 속 파란 숫자를 누르면 어떤 입력 지표와 대조해 검증했는지 숫자 검증 표에서 보여 줘요.</span></div>` : ''}
+    ${n ? `<div class="verify-bar"><span>해설 속 파란 숫자를 누르면 어떤 입력 지표와 대조해 검증했는지 아래 검증 표에서 보여 줘요.</span></div>` : ''}
     ${n ? '' : '<p class="c-foot">해설의 모든 숫자는 입력 지표와 대조해 일치할 때만 게시해요.</p>'}
+    ${factsTable(rows)}
   </section>`;
+}
+
+// 숫자 검증 표: 해설이 인용할 수 있는 지표. 해설 아래에 접어 둔다
+function factsTable(rows) {
+  return `<details class="facts" id="facts">
+    <summary>검증 보기 <span class="small muted">해설이 인용할 수 있는 숫자는 이 표 안에만 있어요</span></summary>
+    <table class="ind"><tbody>
+      ${rows.map(([l, k, v, fk]) => `<tr${fk ? ` data-fact="${fk}"` : ''}><td>${l}<span class="ind-key">${k}</span></td><td class="num">${v}</td></tr>`).join('')}
+    </tbody></table>
+  </details>`;
 }
 
 const longMd = (iso) => iso ? `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일` : '';

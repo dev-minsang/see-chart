@@ -139,8 +139,8 @@ HEAD_COMMON = """<meta charset="utf-8">
 <link rel="stylesheet" href="/assets/static.css">"""
 
 HEADER = """<header class="topbar"><div class="topbar-in">
-  <a class="wordmark" href="/index.html" aria-label="see-chart 홈"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
-  <nav class="sp-nav" aria-label="주 메뉴"><a href="/index.html">최신 국면</a><a href="/s/">전체 종목</a><a href="/patterns.html">패턴 탐색</a><a href="/guide.html">판정 기준</a></nav>
+  <a class="wordmark" href="/index.html" aria-label="see-chart 첫 화면"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
+  <nav class="sp-nav" aria-label="주 메뉴"><a href="/stocks.html">전체 종목</a></nav>
 </div></header>"""
 
 
@@ -154,7 +154,8 @@ def footer(src: dict | None, asof: str, rule_ver: str | None) -> str:
   <div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단</div>
   <div>출처: {name}{note}. 분류·지표·해설은 see-chart가 원 시세로 계산한 값입니다.</div>
   <div>{e(DISCLAIMER)}</div>
-  <div>기준일 {dot(asof)} 장 마감{f' · 규칙 {e(rule_ver)}' if rule_ver else ''} · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>
+  <div>기준일 {dot(asof)} 장 마감{f' · 규칙 {e(rule_ver)}' if rule_ver else ''}</div>
+  <div><a href="/guide.html">판정 기준</a> · <a href="/patterns.html">패턴 탐색</a> · <a href="/s/">종목 색인</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>
 </footer>"""
 
 
