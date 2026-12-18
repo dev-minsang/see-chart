@@ -483,7 +483,8 @@ def main():
                             "headline": commentary["title"] if commentary and commentary.get("today")
                             and (regime_changed or (pattern and pattern["status"] == "CONFIRMED" and pattern["status_date"] == ds(r.d))) else None,
                             "changed": bool(regime_changed), "days": days})
-            if featured is None and regime_changed and commentary:
+            # 실배치는 시가총액 상위 종목 중 검증 해설이 있는 첫 종목. 샘플엔 시가총액이 없어 목록 앞쪽 종목을 쓴다
+            if featured is None and commentary:
                 featured = {"ticker": ticker, "name": name, **{k: commentary[k] for k in ("title", "body")}}
         if pattern:
             pattern_items[pattern["pattern"]].append({
@@ -513,7 +514,10 @@ def main():
     (out / "stocks" / "index.json").write_text(json.dumps(
         {"schema_ver": SCHEMA_VER, "asof": summary["asof"],
          "stocks": [{"t": u["ticker"], "n": u["name"], "r": u["regime"], "c": u["chg_pct"], "cl": u["close"],
-                     "d": u["days"], "s": u["since"], "p52": u["p52"], "tg": u["tags"]} for u in universe]},
+                     "d": u["days"], "s": u["since"], "p52": u["p52"],
+                     # 가상 시가총액(억 원). 다른 난수 흐름을 바꾸지 않게 종목별 별도 시드
+                     "mc": int(np.random.default_rng(args.seed * 1000 + i).lognormal(9.5, 1.3)),
+                     "tg": u["tags"]} for i, u in enumerate(universe)]},
         ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{total} stocks, changes={len(changes)}, regimes={regime_counts}")
 

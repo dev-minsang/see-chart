@@ -47,7 +47,7 @@ export function regimeMove(prev, cur) {
   return `<span class="move"><span class="from">${REGIME[prev]?.ko ?? prev} →</span>${badge(cur)}</span>`;
 }
 // 국면 지속 거래일: 1이면 "오늘 전환", 아니면 "n거래일째"
-export const daysText = (d) => d == null ? '' : d <= 1 ? '오늘 전환' : `${d.toLocaleString()}거래일째`;
+export const daysText = (d) => d == null ? '' : d <= 1 ? '전환 첫날' : `${d.toLocaleString()}거래일째`;
 // 국면 순서(강세 → 약세). 전환 방향 판단에 쓴다
 export const REGIME_RANK = { UP_STRONG: 0, UP_TURN: 1, RANGE: 2, DOWN_TURN: 3, DOWN_STRONG: 4 };
 
@@ -130,15 +130,16 @@ const ICON_SEARCH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"
 export { ICON_SEARCH };
 const ICON_THEME = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
-export function mountChrome(active) {
-  const nav = [['index.html', '오늘의 국면', 'home'], ['stocks.html', '전체 종목', 'stocks'], ['patterns.html', '패턴 탐색', 'patterns'], ['guide.html', '판정 기준', 'guide']];
+export function mountChrome(active, { search = true } = {}) {
+  // 메뉴는 로고(→첫 화면)·검색·전체 종목만. 판정 기준·패턴 탐색은 바닥글과 종목 화면 링크로 연결한다.
+  const nav = [['/stocks', '전체 종목', 'stocks']];
   const head = document.createElement('header');
   head.className = 'topbar';
   head.innerHTML = `<div class="topbar-in">
-    <a class="wordmark" href="index.html" aria-label="see-chart 홈"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
+    <a class="wordmark" href="index.html" aria-label="see-chart 첫 화면"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
     <span class="sample-chip" id="sample-chip" hidden>샘플 데이터</span>
     <nav class="nav" aria-label="주 메뉴">${nav.map(([href, label, key]) => `<a href="${href}"${key === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <div class="gsearch" role="search">
+    <div class="gsearch" role="search"${search ? '' : ' hidden'}>
       <label for="q" class="sr">종목 검색</label>${ICON_SEARCH}
       <input id="q" type="search" placeholder="종목명·코드" autocomplete="off" aria-controls="qres">
       <ul id="qres" hidden></ul>
@@ -149,14 +150,14 @@ export function mountChrome(active) {
 
   const foot = document.createElement('footer');
   foot.className = 'site';
-  foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 무광고</div>
+  foot.innerHTML = `<div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단 · 예측·추천 아님</div>
     <div id="foot-src"></div>
     <div>과거 일봉을 공개된 규칙으로 분류한 결과이며 투자 권유·예측·추천이 아닙니다. 해설은 AI가 계산된 지표만 인용해 쓰고, 투자 판단과 책임은 이용자에게 있습니다.</div>
     <div id="foot-meta"></div>
-    <div><a href="/s/">종목 색인</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>`;
+    <div><a href="/guide.html">판정 기준</a> · <a href="/patterns.html">패턴 탐색</a> · <a href="/s/">종목 색인</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>`;
   document.body.append(foot);
   setupTheme();
-  setupSearch();
+  bindSearch(document.getElementById('q'), document.getElementById('qres'), '.gsearch');
 }
 
 function setupTheme() {
@@ -192,8 +193,8 @@ export function setMeta(d) {
   if (d.sample) document.getElementById('sample-chip').hidden = false;
 }
 
-function setupSearch() {
-  const input = document.getElementById('q'), list = document.getElementById('qres');
+// 종목 검색 상자(머리글·첫 화면 공용): input 에 입력하면 list 에 후보를 띄운다
+export function bindSearch(input, list, boxSel) {
   let items = null, sel = -1;
   const load = async () => { if (!items) items = (await getJSON('stocks/index.json')).stocks; };
   const render = (q) => {
@@ -217,7 +218,7 @@ function setupSearch() {
       location.href = links[Math.max(0, sel)].href;
     } else if (e.key === 'Escape') list.hidden = true;
   });
-  document.addEventListener('click', (e) => { if (!e.target.closest('.gsearch')) list.hidden = true; });
+  document.addEventListener('click', (e) => { if (!e.target.closest(boxSel)) list.hidden = true; });
 }
 
 export function fail(el, err) {

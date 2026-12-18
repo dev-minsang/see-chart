@@ -26,14 +26,14 @@ function render(data) {
   <section class="hero">
     <div class="date-line"><span>${longDate(data.asof)} · 장 마감 기준</span><span class="tag">목표가 없음 · 형태 감지만</span></div>
     <h1>차트 패턴 탐색</h1>
-    <p class="lede">패턴이 만들어지고 있거나 오늘 완성·무효가 된 종목을 모았습니다. 완성은 모양이 확정됐다는 뜻일 뿐, 이후 주가 방향을 보장하지 않아요.</p>
+    <p class="lede">패턴이 만들어지고 있거나 기준일에 완성·무효가 된 종목을 모았어요. 완성은 모양이 확정됐다는 뜻일 뿐, 이후 주가 방향을 보장하지 않아요.</p>
   </section>
   <div class="pcards" role="group" aria-label="패턴 선택">
     ${Object.entries(PATTERN).map(([k, v]) => `
     <button type="button" class="pcard" data-p="${k}" aria-pressed="${k === state.pattern}">
       <strong>${v.ko}</strong><span class="sub">${v.sub}</span>
       ${patternGlyph(k)}
-      <span class="cnt"><span>형성 중 <b>${cnt(k, 'FORMING')}</b></span><span>오늘 완성 <b>${cnt(k, 'CONFIRMED')}</b></span><span>오늘 무효 <b>${cnt(k, 'INVALID')}</b></span></span>
+      <span class="cnt"><span>형성 중 <b>${cnt(k, 'FORMING')}</b></span><span>새로 완성 <b>${cnt(k, 'CONFIRMED')}</b></span><span>새로 무효 <b>${cnt(k, 'INVALID')}</b></span></span>
     </button>`).join('')}
   </div>
   <div class="p-grid">
@@ -74,7 +74,7 @@ function render(data) {
         : x.status === 'INVALID' ? '무효' : `${x.status === 'CONFIRMED' ? '돌파 ' : ''}${x.neck_dist_pct > 0 ? '+' : '−'}${Math.abs(x.neck_dist_pct).toFixed(1)}%`;
       return `<a class="prow" href="stock.html?t=${x.ticker}">
         <span class="c-name s-name">${esc(x.name)}<span class="code">${x.ticker}</span></span>
-        <span class="c-st"><span class="st st-${x.status}">${x.today && x.status !== 'FORMING' ? '오늘 ' : ''}${STATUS[x.status]}</span></span>
+        <span class="c-st"><span class="st st-${x.status}">${x.today && x.status !== 'FORMING' ? '새로 ' : ''}${STATUS[x.status]}</span></span>
         <span class="c-spark">${sparkline(x.spark, { w: 110, h: 30, v: '--pattern' })}</span>
         <span class="c-dist r num">${dist}</span>
         <span class="c-days r num" style="color:var(--ink-2)">${x.days}일</span>

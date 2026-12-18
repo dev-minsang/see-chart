@@ -1,5 +1,5 @@
 // 전체 종목: 코스피 보통주 전체를 국면·이벤트·국면 기간으로 거르는 목록과 국면 지도.
-// 순위·추천으로 읽히지 않도록 기본 정렬은 "국면이 막 바뀐 순"이고, 등락률 순위는 두지 않는다.
+// 기본 정렬은 시가총액 큰 순(규모 순이라 추천·순위로 읽히지 않음). 등락률 순위는 두지 않는다.
 import { getJSON, mountChrome, setMeta, fail, esc, won, pct, badge, tagHtml, daysText, getWatch, starButton, bindStars,
   REGIME, REGIME_ORDER, TAG } from './common.js';
 
@@ -11,8 +11,8 @@ const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const state = {
   regime: pick(qs.get('regime'), REGIME_ORDER, ''),
   ev: qs.get('ev') || '',
-  days: pick(qs.get('days'), ['', '5', '20', '60+'], ''),
-  sort: pick(qs.get('sort'), ['new', 'old', 'name', 'p52'], 'new'),
+  days: pick(qs.get('days'), ['', '1', '5', '20', '60+'], ''),
+  sort: pick(qs.get('sort'), ['cap', 'new', 'old', 'name', 'p52'], 'cap'),
   view: pick(qs.get('view'), ['list', 'map'], 'list'),
   mine: qs.get('mine') === '1',
   shown: PAGE,
@@ -23,11 +23,15 @@ function syncUrl() {
   if (state.regime) p.set('regime', state.regime);
   if (state.ev) p.set('ev', state.ev);
   if (state.days) p.set('days', state.days);
-  if (state.sort !== 'new') p.set('sort', state.sort);
+  if (state.sort !== 'cap') p.set('sort', state.sort);
   if (state.view !== 'list') p.set('view', state.view);
   if (state.mine) p.set('mine', '1');
   history.replaceState(null, '', `${location.pathname}${p.toString() ? `?${p}` : ''}`);
 }
+
+// 시가총액(억 원) → "523.4조", "8,412억"
+const capText = (v) => v == null ? '' : v >= 1e6 ? `${Math.round(v / 1e4).toLocaleString()}조`
+  : v >= 1e4 ? `${(v / 1e4).toFixed(1)}조` : `${v.toLocaleString()}억`;
 
 // 52주 저점~고점 사이 현재 위치를 가로 막대 하나로 그린다(유닛 차트)
 const p52bar = (v) => v == null ? '<span class="flat">–</span>'
@@ -40,7 +44,7 @@ function render(sum, all) {
   app.innerHTML = `
   <section class="page-head">
     <h1>전체 종목</h1>
-    <p>코스피 보통주 ${all.length.toLocaleString()}종목의 현재 국면입니다. 기본 정렬은 국면이 막 바뀐 순이에요. 순위나 추천이 아닙니다.</p>
+    <p>코스피 보통주 ${all.length.toLocaleString()}종목의 현재 국면이에요. 기본 정렬은 시가총액 큰 순이고, 추천 순서가 아니에요.</p>
   </section>
 
   <div class="regime-tabs" role="group" aria-label="국면">
@@ -49,9 +53,9 @@ function render(sum, all) {
   </div>
 
   <div class="filters">
-    <label><span>오늘 이벤트</span><select id="f-ev"><option value="">전체</option><option value="any">이벤트 있는 종목</option>${tagKeys.map((k) => `<option value="${k}">${TAG[k]}</option>`).join('')}</select></label>
-    <label><span>국면 기간</span><select id="f-days"><option value="">전체</option><option value="5">5거래일 이내</option><option value="20">20거래일 이내</option><option value="60+">60거래일 넘게</option></select></label>
-    <label><span>정렬</span><select id="f-sort"><option value="new">국면이 막 바뀐 순</option><option value="old">국면이 오래된 순</option><option value="p52">52주 위치 높은 순</option><option value="name">이름 순</option></select></label>
+    <label><span>이벤트</span><select id="f-ev"><option value="">전체</option><option value="any">이벤트 있는 종목</option>${tagKeys.map((k) => `<option value="${k}">${TAG[k]}</option>`).join('')}</select></label>
+    <label><span>국면 기간</span><select id="f-days"><option value="">전체</option><option value="1">전환 첫날</option><option value="5">5거래일 이내</option><option value="20">20거래일 이내</option><option value="60+">60거래일 넘게</option></select></label>
+    <label><span>정렬</span><select id="f-sort"><option value="cap">시가총액 큰 순</option><option value="new">국면이 막 바뀐 순</option><option value="old">국면이 오래된 순</option><option value="p52">52주 위치 높은 순</option><option value="name">이름 순</option></select></label>
     <label class="chk"><input type="checkbox" id="f-mine"${state.mine ? ' checked' : ''}><span>내 종목만</span></label>
     <div class="seg" role="group" aria-label="보기 방식" style="margin-left:auto">
       <button type="button" data-view="list" aria-pressed="${state.view === 'list'}">목록</button>
@@ -72,11 +76,13 @@ function render(sum, all) {
     if (state.regime) list = list.filter((s) => s.r === state.regime);
     if (state.ev === 'any') list = list.filter((s) => s.tg?.length);
     else if (state.ev) list = list.filter((s) => s.tg?.includes(state.ev));
+    if (state.days === '1') list = list.filter((s) => s.d != null && s.d <= 1);
     if (state.days === '5') list = list.filter((s) => s.d != null && s.d <= 5);
     if (state.days === '20') list = list.filter((s) => s.d != null && s.d <= 20);
     if (state.days === '60+') list = list.filter((s) => s.d != null && s.d > 60);
     if (state.mine) list = list.filter((s) => watch.has(s.t));
     const S = {
+      cap: (a, b) => (b.mc ?? -1) - (a.mc ?? -1) || a.n.localeCompare(b.n, 'ko'),
       new: (a, b) => (a.d ?? 1e9) - (b.d ?? 1e9) || a.n.localeCompare(b.n, 'ko'),
       old: (a, b) => (b.d ?? -1) - (a.d ?? -1) || a.n.localeCompare(b.n, 'ko'),
       p52: (a, b) => (b.p52 ?? -1) - (a.p52 ?? -1),
@@ -88,11 +94,12 @@ function render(sum, all) {
   function listView(list) {
     const rows = list.slice(0, state.shown);
     out.innerHTML = list.length ? `<div class="card stock-list all-list">
-      <div class="all-head"><span>종목</span><span>국면</span><span class="r">국면 기간</span><span class="r">종가</span><span class="r">등락률</span><span>52주 위치</span><span>오늘 이벤트</span><span></span></div>
+      <div class="all-head"><span>종목</span><span>국면</span><span class="r">국면 기간</span><span class="r">시가총액</span><span class="r">종가</span><span class="r">등락률</span><span>52주 위치</span><span>이벤트</span><span></span></div>
       ${rows.map((s) => `<a class="all-row" href="stock.html?t=${s.t}">
         <span class="c-name s-name">${esc(s.n)}<span class="code">${s.t}</span></span>
         <span class="c-badge">${badge(s.r)}</span>
         <span class="c-days r num${s.d === 1 ? ' fresh' : ''}">${daysText(s.d)}</span>
+        <span class="c-cap r num">${capText(s.mc)}</span>
         <span class="c-price s-price num">${s.cl != null ? `${won(s.cl)}원` : ''}</span>
         <span class="c-chg s-chg">${pct(s.c)}</span>
         <span class="c-p52">${p52bar(s.p52)}</span>
@@ -101,7 +108,7 @@ function render(sum, all) {
       </a>`).join('')}
     </div>${list.length > state.shown ? `<button type="button" class="more-btn" id="more">${(list.length - state.shown).toLocaleString()}종목 더 보기</button>` : ''}`
       : `<div class="card empty">${state.mine && !getWatch().length ? '아직 담은 종목이 없어요. 목록의 별을 누르면 내 종목에 담겨요.' : '조건에 맞는 종목이 없어요. 거르는 조건을 줄여 보세요.'}</div>`;
-    document.getElementById('foot').textContent = '국면 기간은 지금 국면이 이어진 거래일 수입니다. 52주 위치는 최근 1년 저점을 0, 고점을 100으로 둔 현재 종가 위치예요.';
+    document.getElementById('foot').textContent = '국면 기간은 지금 국면이 이어진 거래일 수예요. 52주 위치는 최근 1년 저점을 0, 고점을 100으로 둔 현재 종가 위치예요.';
     document.getElementById('more')?.addEventListener('click', () => { state.shown += PAGE * 3; draw(); });
   }
 

@@ -107,7 +107,7 @@ def description_of(d: dict) -> str:
     if last.get("close") is not None:
         parts.append(f"종가 {won(last['close'])}원({pct(last.get('chg_pct'))}).")
     if tags := [TAG.get(t, t) for t in d.get("tags_today") or []]:
-        parts.append(f"오늘 태그: {', '.join(tags)}.")
+        parts.append(f"이벤트: {', '.join(tags)}.")
     if pats := [f"{PATTERN.get(p['pattern'], p['pattern'])} {STATUS.get(p['status'], '')}"
                 for p in d.get("patterns") or [] if p.get("status") != "INVALID"]:
         parts.append(f"패턴: {', '.join(pats)}.")
@@ -123,7 +123,7 @@ def summary_sentence(d: dict) -> str:
         s += f"({dot(r['since'])}부터)"
     s += f". {REGIME[code][2]}입니다."
     if r.get("changed_today") and r.get("prev"):
-        s += f" 오늘 {regime_ko(r['prev'])}에서 {regime_ko(code)}(으)로 바뀌었습니다."
+        s += f" 이날 {regime_ko(r['prev'])}에서 {regime_ko(code)}(으)로 바뀌었습니다."
     return s
 
 
@@ -139,8 +139,8 @@ HEAD_COMMON = """<meta charset="utf-8">
 <link rel="stylesheet" href="/assets/static.css">"""
 
 HEADER = """<header class="topbar"><div class="topbar-in">
-  <a class="wordmark" href="/index.html" aria-label="see-chart 홈"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
-  <nav class="sp-nav" aria-label="주 메뉴"><a href="/index.html">오늘의 국면</a><a href="/s/">전체 종목</a><a href="/patterns.html">패턴</a><a href="/guide.html">분류 기준</a></nav>
+  <a class="wordmark" href="/index.html" aria-label="see-chart 첫 화면"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>see-chart</a>
+  <nav class="sp-nav" aria-label="주 메뉴"><a href="/stocks">전체 종목</a></nav>
 </div></header>"""
 
 
@@ -154,7 +154,8 @@ def footer(src: dict | None, asof: str, rule_ver: str | None) -> str:
   <div><b>see-chart</b> · 코스피 보통주 일봉 국면 진단</div>
   <div>출처: {name}{note}. 분류·지표·해설은 see-chart가 원 시세로 계산한 값입니다.</div>
   <div>{e(DISCLAIMER)}</div>
-  <div>기준일 {dot(asof)} 장 마감{f' · 규칙 {e(rule_ver)}' if rule_ver else ''} · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>
+  <div>기준일 {dot(asof)} 장 마감{f' · 규칙 {e(rule_ver)}' if rule_ver else ''}</div>
+  <div><a href="/guide.html">판정 기준</a> · <a href="/patterns.html">패턴 탐색</a> · <a href="/s/">종목 색인</a> · <a href="/disclaimer.html">투자 유의 고지</a> · <a href="/privacy.html">개인정보처리방침</a></div>
 </footer>"""
 
 
@@ -202,7 +203,7 @@ def stock_body(d: dict) -> str:
 
     c = d.get("commentary")
     if c and c.get("body"):
-        when = "오늘의 해설" if c.get("today", True) or not c.get("date") else f"해설 ({dot(str(c['date']))} 국면 전환 때 작성)"
+        when = f"해설 ({dot(d['asof'])} 작성)" if c.get("today", True) or not c.get("date") else f"해설 ({dot(str(c['date']))} 국면 전환 때 작성)"
         out.append(f"""<section class="card sp-sec"><h2>{e(when)}</h2>
   <h3>{e(c.get('title') or '')}</h3><p>{e(c['body'])}</p>
   <p class="muted small">{'AI 해설' if c.get('source') == 'llm' else '규칙 기반 해설'}: 계산된 지표만 인용하며, 숫자는 입력값과 대조해 검증했습니다.</p>
@@ -212,14 +213,14 @@ def stock_body(d: dict) -> str:
     pats = d.get("patterns") or []
     rows = []
     if tags:
-        rows.append(f"<tr><td>오늘 이벤트</td><td>{e(', '.join(TAG.get(x, x) for x in tags))}</td></tr>")
+        rows.append(f"<tr><td>이벤트</td><td>{e(', '.join(TAG.get(x, x) for x in tags))}</td></tr>")
     for p in pats:
         name = PATTERN.get(p.get("pattern"), p.get("pattern"))
         st = STATUS.get(p.get("status"), p.get("status") or "")
         when = f" ({dot(p.get('status_date'))})" if p.get("status_date") else ""
         rows.append(f"<tr><td>차트 패턴</td><td>{e(name)} · {e(st)}{when}</td></tr>")
     if not rows:
-        rows.append("<tr><td>오늘 이벤트·패턴</td><td>없음</td></tr>")
+        rows.append("<tr><td>이벤트·패턴</td><td>없음</td></tr>")
     out.append(f"""<section class="card sp-sec"><h2>이벤트와 패턴</h2>
 <table class="ind"><tbody>{''.join(rows)}</tbody></table></section>""")
 
@@ -260,9 +261,8 @@ def stock_body(d: dict) -> str:
 <table class="sp-table"><thead><tr><th>날짜</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th><th>국면</th></tr></thead>
 <tbody>{prow}</tbody></table></div><p class="muted small">수정주가 기준(원). 전체 차트는 <a href="{e(CHART_PAGE.format(t=quote(t)))}">대화형 차트</a>에서 볼 수 있습니다.</p></section>""")
 
-    out.append(f"""<section class="sp-sec sp-note"><h2>이 페이지를 읽는 법</h2>
-<p>국면은 이동평균선 배열, 60일선 기울기, ADX 같은 수치 규칙으로 정합니다. 임계값은 종목마다 다른 변동폭(ATR)으로 나눠 맞추고, 하루 이틀 흔들림에 국면이 바뀌지 않도록 확인 기간을 둡니다. 자세한 기준은 <a href="/guide.html">분류 기준</a>에 있습니다.</p>
-<p>{e(DISCLAIMER)} <a href="/disclaimer.html">투자 유의 고지</a></p>
+    out.append(f"""<section class="sp-sec sp-note"><h2>판정 방식</h2>
+<p>국면은 이동평균선 배열, 60일선 기울기, ADX 같은 수치 규칙으로 정합니다. 가격 폭 기준은 종목마다 다른 변동폭(ATR)의 배수로 정하고, 하루 이틀 흔들림에 국면이 바뀌지 않도록 확인 기간을 둡니다. 자세한 기준은 <a href="/guide.html">판정 기준</a>에 있습니다.</p>
 </section>
 </article>
 </main>""")
