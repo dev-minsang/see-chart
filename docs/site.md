@@ -6,7 +6,7 @@
 
 ```
 site/                     # 배포 폴더 그대로
-  index.html              # 랜딩: 한 줄 소개, 큰 검색창, 국면 5가지와 종목 수, 예시 종목 해설, 진단 방식 3줄
+  index.html              # 랜딩: 한 줄 소개, 큰 검색창, 코스피 지수 차트(index.json 이 있을 때), 국면 5가지와 종목 수, 예시 종목 해설, 진단 방식 3줄
   /stocks?regime=..      # 전체 종목: 국면 탭, 이벤트·국면 기간(전환 첫날 포함)·내 종목 필터, 목록/국면 지도 (필터는 주소에 남음)
   stock.html?t=000030     # 종목 상세(한 단): 국면+기간+해설 첫 문장 → 차트 → 해설(검증 표 접힘) → 판정 근거(접힘) → 패턴(있을 때만) → 국면 이력
   patterns.html#TRIANGLE  # 패턴 탐색: 메뉴에는 없고 바닥글 링크로만
@@ -49,3 +49,7 @@ cd site && python -m http.server 8000   # http://localhost:8000
 ## 내 종목
 
 머리글 검색·전체 종목·종목 화면의 별 버튼으로 담습니다. 로그인 없이 브라우저 `localStorage`(`watch` 키, 종목 코드 배열)에만 저장하고 서버로 보내지 않습니다. 전체 종목의 "내 종목만" 필터로 모아 봅니다.
+
+## 코스피 지수 차트
+
+첫 화면의 지수 차트는 `data/index.json`(최근 약 260거래일 종가)으로 그리며, 파일이 없으면 그 구역만 빠집니다. 배치는 금융위 「지수시세정보」(`kchart.collect.fsc_index`, 테이블 `market_index_daily`, DDL `sql/003_market_index.sql`)에서 받고 `kospi_daily`의 `load_index` 태스크가 종목 판정과 나란히 적재합니다. 이 서비스는 공공데이터포털에서 따로 활용신청해야 하고 같은 `DATA_GO_KR_SERVICE_KEY`를 씁니다. 수집이 실패하면 `batch_run`에 SKIP과 사유만 남기고 종목 배치는 그대로 진행합니다. 기존 DB에는 `sql/003_market_index.sql`을 한 번 적용하고, `python -m kchart.collect.fsc_index`로 응답 모양을 먼저 확인하세요.

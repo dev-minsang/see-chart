@@ -1,0 +1,97 @@
+"""공공데이터포털 「금융위원회_지수시세정보」 코스피 지수 일봉 수집.
+
+- 엔드포인트: https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex
+  (포털 안내와 다르면 FSC_INDEX_URL 로 바꾼다)
+- 인증키는 주식시세와 같은 DATA_GO_KR_SERVICE_KEY. 다만 포털에서 이 서비스를 따로 활용신청해야 한다.
+- 지수 이름은 idxNm(코스피). 응답 필드는 주식시세와 같은 이름을 쓴다:
+  basDt, idxNm, clpr, vs, fltRt, mkp, hipr, lopr, trqu, trPrc.
+- 2026-12-18 작성 시점에는 실제 호출로 확인하지 못했다. 키가 있는 환경에서
+  `python -m kchart.collect.fsc_index` 로 먼저 응답을 확인한다.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import os
+import time
+
+import requests
+
+from ..db import upsert
+from .fsc import _items, _key, _num
+
+log = logging.getLogger(__name__)
+
+DEFAULT_URL = "https://apis.data.go.kr/1160100/service/GetMarketIndexInfoService/getStockMarketIndex"
+INDEX_NAME = "KOSPI"
+API_NAME = "코스피"      # idxNm 에 넘기는 값
+ROWS = 1000
+INITIAL_DAYS = 400       # 테이블이 비어 있을 때 거슬러 올라갈 달력일 수(약 1년 반)
+COLS = ["index_name", "trade_date", "open", "high", "low", "close", "change_amt", "change_pct",
+        "volume", "value", "src"]
+
+
+def index_url() -> str:
+    return os.environ.get("FSC_INDEX_URL") or DEFAULT_URL
+
+
+def fetch_range(start: dt.date, end: dt.date, session: requests.Session | None = None) -> list[dict]:
+    """기간 조회(beginBasDt 이상, endBasDt 미만). 지수는 하루 1건이라 1회에 1,000건이면 넉넉하다."""
+    s = session or requests
+    cond = {"beginBasDt": start.strftime("%Y%m%d"),
+            "endBasDt": (end + dt.timedelta(days=1)).strftime("%Y%m%d")}
+    out, page = [], 1
+    while True:
+        params = {"serviceKey": _key(), "resultType": "json", "numOfRows": ROWS, "pageNo": page,
+                  "idxNm": API_NAME, **cond}
+        for attempt in range(3):
+            try:
+                r = s.get(index_url(), params=params, timeout=60)
+                r.raise_for_status()
+                items, total = _items(r.json())
+                break
+            except (requests.RequestException, ValueError) as e:
+                if attempt == 2:
+                    raise
+                log.warning("FSC 지수 %s p%s 실패(%s/3): %s", cond, page, attempt + 1, e)
+                time.sleep(3 * (attempt + 1))
+        out += items
+        if page * ROWS >= total or not items:
+            return out
+        page += 1
+
+
+def parse_items(items: list[dict]) -> list[tuple]:
+    """응답 항목 → market_index_daily 행. 종가가 없거나 다른 지수(idxNm 불일치)는 건너뛴다."""
+    rows = []
+    for it in items:
+        if (it.get("idxNm") or API_NAME).strip() != API_NAME:
+            continue
+        close = _num(it.get("clpr"))
+        if close is None or not it.get("basDt"):
+            continue
+        rows.append((INDEX_NAME, dt.datetime.strptime(str(it["basDt"]), "%Y%m%d").date(),
+                     _num(it.get("mkp")), _num(it.get("hipr")), _num(it.get("lopr")), close,
+                     _num(it.get("vs")), _num(it.get("fltRt")), _num(it.get("trqu"), int),
+                     _num(it.get("trPrc"), int), "fsc"))
+    return rows
+
+
+def load_index(conn, as_of: dt.date, session: requests.Session | None = None) -> int:
+    """마지막 적재일 다음 날부터 as_of 까지 받아 적재한다. 비어 있으면 INITIAL_DAYS 만큼."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT MAX(trade_date) AS d FROM market_index_daily WHERE index_name = %s", (INDEX_NAME,))
+        last = cur.fetchone()["d"]
+    start = last + dt.timedelta(days=1) if last else as_of - dt.timedelta(days=INITIAL_DAYS)
+    if start > as_of:
+        return 0
+    rows = parse_items(fetch_range(start, as_of, session))
+    return upsert(conn, "market_index_daily", COLS, rows) if rows else 0
+
+
+if __name__ == "__main__":      # 키 확인용: 최근 10일 응답을 그대로 보여 준다
+    today = dt.date.today()
+    got = fetch_range(today - dt.timedelta(days=10), today)
+    print(f"{len(got)}건")
+    for it in got[-3:]:
+        print({k: it.get(k) for k in ("basDt", "idxNm", "clpr", "vs", "fltRt")})
