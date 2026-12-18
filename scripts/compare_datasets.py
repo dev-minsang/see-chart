@@ -64,6 +64,10 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=30, help="나란히 볼 표본 수")
     ap.add_argument("--seed", type=int, default=7)
     x = ap.parse_args()
+    for f in (x.a, x.b):
+        if not f.exists():
+            sys.exit(f"{f} 가 없습니다. 그 백필의 collect 를 먼저 하세요(예: NAME=haiku make commentary-collect). "
+                     "배치가 아직 처리 중이면 끝난 뒤 다시 실행하세요.")
     A, B = load(x.a), load(x.b)
     common = sorted(set(A) & set(B))
     if not common:
