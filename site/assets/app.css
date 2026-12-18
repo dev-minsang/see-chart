@@ -284,13 +284,14 @@ details.facts table{margin-top:8px}
 .filters select:disabled{opacity:.5}
 .filters .chk{flex-direction:row;align-items:center;gap:7px;height:38px;font-size:14px;color:var(--ink-2)}
 .filters .chk input{width:17px;height:17px;accent-color:var(--accent)}
-.all-head,.all-row{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(110px,.9fr) 96px 100px 84px 150px minmax(120px,1.2fr) 36px;gap:12px;align-items:center;padding:11px 18px}
+.all-head,.all-row{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(110px,.9fr) 96px 76px 100px 84px 150px minmax(120px,1.2fr) 36px;gap:12px;align-items:center;padding:11px 18px}
 .all-head{font-size:12.5px;font-weight:700;color:var(--ink-3);border-bottom:1px solid var(--line);background:var(--surface-2)}
 .all-head .r,.all-row .r{text-align:right}
 .all-row{color:var(--ink);border-bottom:1px solid var(--line)}
 .all-row:last-child{border-bottom:0}
 .all-row:hover{background:color-mix(in srgb,var(--accent-soft) 55%,var(--surface));text-decoration:none}
 .c-days{font-size:14px;color:var(--ink-2)}
+.c-cap{font-size:14px;color:var(--ink-2)}
 .c-days.fresh{color:var(--ink);font-weight:800}
 .c-p52{display:flex;align-items:center;gap:8px}
 .p52{position:relative;flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 30%,var(--surface-2)),var(--surface-2) 50%,color-mix(in srgb,var(--up) 30%,var(--surface-2)))}
@@ -375,9 +376,9 @@ footer.site a{color:var(--ink-2);text-decoration:underline}
   .stock-row .c-chg{grid-area:chg}.stock-row .c-tags{grid-area:tags}.stock-row .c-spark{grid-area:spark}
   .stock-row .c-hl{display:none}
   .all-head{display:none}
-  .all-row{grid-template-columns:1fr auto auto;grid-template-areas:"name price star" "badge chg star" "days p52 p52" "tags tags tags";row-gap:7px;padding:14px 16px}
+  .all-row{grid-template-columns:1fr auto auto;grid-template-areas:"name price star" "badge chg star" "days cap star" "p52 p52 p52" "tags tags tags";row-gap:7px;padding:14px 16px}
   .all-row .c-name{grid-area:name}.all-row .c-badge{grid-area:badge}.all-row .c-days{grid-area:days;text-align:left}
-  .all-row .c-price{grid-area:price}.all-row .c-chg{grid-area:chg}.all-row .c-p52{grid-area:p52}.all-row .c-tags{grid-area:tags}.all-row .c-star{grid-area:star}
+  .all-row .c-price{grid-area:price}.all-row .c-chg{grid-area:chg}.all-row .c-p52{grid-area:p52}.all-row .c-tags{grid-area:tags}.all-row .c-cap{grid-area:cap;font-size:13px;color:var(--ink-3)}.all-row .c-cap:not(:empty)::before{content:"시총 "}.all-row .c-star{grid-area:star}
   .all-row .c-tags:empty{display:none}
   .heat-map{flex-direction:column}
   .heat-block{min-width:0}

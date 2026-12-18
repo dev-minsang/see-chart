@@ -418,10 +418,11 @@ def export_all(conn, as_of: dt.date, out_dir: Path | None = None, sample: bool =
     _dump(tmp / "stocks" / "index.json", {
         "schema_ver": SCHEMA_VER, "asof": as_of,
         # t 코드, n 이름, r 국면, c 등락률, cl 종가, d 국면 지속 거래일, s 국면 시작일,
-        # p52 52주 저점~고점 위치(0~100), tg 오늘 태그
+        # p52 52주 저점~고점 위치(0~100), mc 시가총액(억 원), tg 오늘 태그
         "stocks": [{"t": st["ticker"], "n": st["name"], "r": st["regime"] or "NA",
                     "c": _f(st["change_pct"], 2), "cl": _won(st["close"]),
                     **{k: ext.get(st["ticker"], {}).get(k) for k in ("d", "s", "p52")},
+                    "mc": round(st["marcap"] / 1e8) if st.get("marcap") else None,
                     "tg": sorted(tags_today.get(st["ticker"], []))} for st in stocks],
     })
 

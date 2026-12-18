@@ -2,7 +2,7 @@
  "schema_ver": 2,
  "rule_ver": "v0.1",
  "asof": "2026-12-15",
- "generated_at": "2026-12-18T16:15:47+09:00",
+ "generated_at": "2026-12-18T16:57:39+09:00",
  "sample": true,
  "data_source": {
   "name": "가상 시세(샘플)",

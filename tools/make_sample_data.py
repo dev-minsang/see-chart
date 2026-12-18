@@ -514,7 +514,10 @@ def main():
     (out / "stocks" / "index.json").write_text(json.dumps(
         {"schema_ver": SCHEMA_VER, "asof": summary["asof"],
          "stocks": [{"t": u["ticker"], "n": u["name"], "r": u["regime"], "c": u["chg_pct"], "cl": u["close"],
-                     "d": u["days"], "s": u["since"], "p52": u["p52"], "tg": u["tags"]} for u in universe]},
+                     "d": u["days"], "s": u["since"], "p52": u["p52"],
+                     # 가상 시가총액(억 원). 다른 난수 흐름을 바꾸지 않게 종목별 별도 시드
+                     "mc": int(np.random.default_rng(args.seed * 1000 + i).lognormal(9.5, 1.3)),
+                     "tg": u["tags"]} for i, u in enumerate(universe)]},
         ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{total} stocks, changes={len(changes)}, regimes={regime_counts}")
 
