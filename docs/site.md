@@ -33,7 +33,7 @@ cd site && python -m http.server 8000   # http://localhost:8000
 
 배치의 `kchart.deploy.publish`가 매일 `site/`(저장소의 `site/data` 샘플과 `.gitkeep` 제외)에 배치가 만든 `data/`를 합쳐 Cloudflare Pages Direct Upload(`wrangler pages deploy`, 프로젝트 기본 이름 `see-chart`)로 올립니다. 화면 코드는 상대 경로만 쓰므로 호스트가 바뀌어도 그대로 동작합니다.
 
-- `site/_headers`: 캐시 정책. `data/`는 매일 바뀌므로 5분, 화면 파일은 1시간, `favicon.svg`는 1일.
+- `site/_headers`: 캐시 정책. `data/`는 매일 바뀌므로 5분, `assets/` 화면 파일은 매번 재검증(max-age=0, must-revalidate. JS 모듈 내부 import 에는 버전 쿼리가 전달되지 않기 때문이고, 바뀌지 않았으면 ETag 로 304), `assets/vendor/`와 `favicon.svg`는 1일. Cloudflare 는 일치하는 규칙의 같은 헤더를 합치므로 두 규칙은 `! Cache-Control` 로 먼저 떼어 낸다.
 - `site/404.html`: 없는 주소로 들어오면 보여 줄 안내 화면. 화면용 JSON은 `kchart.export.json_export`가 [json-schema.md](json-schema.md) 모양으로 만듭니다.
 
 ## 표시 원칙
