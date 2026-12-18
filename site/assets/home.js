@@ -32,6 +32,7 @@ function render(sum, all) {
   const total = sum.universe;
   const cnt = (k) => sum.regime_counts[k] || 0;
   const share = (k) => total ? (cnt(k) / total * 100) : 0;
+  const day = `${Number(sum.asof.slice(5, 7))}월 ${Number(sum.asof.slice(8, 10))}일`; // 화면은 늘 전 거래일 기준이라 '오늘' 대신 기준일
   const changed = sum.changes.filter((c) => c.changed ?? (c.prev_regime && c.prev_regime !== c.regime));
   const events = sum.changes.filter((c) => c.tags?.length || c.patterns?.length);
   const toUp = changed.filter((c) => REGIME_RANK[c.regime] < REGIME_RANK[c.prev_regime]).length;
@@ -45,13 +46,13 @@ function render(sum, all) {
   <section class="hero">
     <div class="date-line"><span>${asofLine(sum)}</span><span class="tag">예측·추천 아님 · 국면 진단만</span></div>
     <h1>${esc(headline(sum))}</h1>
-    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 분류했어요. 오늘 국면이 바뀐 종목은 ${sum.regime_changed}개예요.</p>
+    <p class="lede">코스피 보통주 ${total.toLocaleString()}종목의 일봉을 공개된 수치 규칙으로 분류했어요. ${day}에 국면이 바뀐 종목은 ${sum.regime_changed}개예요.</p>
   </section>
 
   <div id="watch"></div>
 
   <div class="card dist">
-    <div class="dist-head"><strong>오늘의 국면 분포</strong><span>보통주 ${total.toLocaleString()}종목 · 우선주·스팩·ETF·상장 120일 미만 제외</span></div>
+    <div class="dist-head"><strong>${day} 국면 분포</strong><span>보통주 ${total.toLocaleString()}종목 · 우선주·스팩·ETF·상장 120일 미만 제외</span></div>
     <div class="dist-bar" role="group" aria-label="국면 분포">
       ${REGIME_ORDER.filter((k) => cnt(k)).map((k) => `<a class="ph-${k}" href="stocks.html?regime=${k}" style="width:${share(k)}%" title="${REGIME[k].ko} ${cnt(k)}종목 보기"><span class="dl">${REGIME[k].ko}</span> ${cnt(k)}</a>`).join('')}
     </div>
@@ -77,12 +78,12 @@ function render(sum, all) {
   </div>
   <div class="card stock-list">
     ${changed.length ? `<div class="stock-head"><span>종목</span><span>이전 → 지금</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>해설</span><span class="r">최근 60일</span></div>
-    ${changed.map(row).join('')}` : '<div class="empty">오늘은 국면이 바뀐 종목이 없어요. 아래 이벤트나 <a href="stocks.html">전체 종목</a>을 둘러보세요.</div>'}
+    ${changed.map(row).join('')}` : `<div class="empty">${day}에는 국면이 바뀐 종목이 없어요. 아래 이벤트나 <a href="stocks.html">전체 종목</a>을 둘러보세요.</div>`}
   </div>
   <p class="list-foot">해설은 국면이 바뀐 날에만 새로 써요. 종목을 누르면 판정 근거와 해설 전문을 볼 수 있어요.</p>
 
   <div class="list-tools">
-    <h2>오늘의 이벤트 <span class="num" id="ev-n"></span></h2>
+    <h2>${day} 이벤트 <span class="num" id="ev-n"></span></h2>
   </div>
   <div class="chips" style="margin:-4px 0 12px">
     <button type="button" class="tag" data-ev="" aria-pressed="true">전체<span class="cnt">${events.length}</span></button>
@@ -112,7 +113,7 @@ function render(sum, all) {
     document.getElementById('ev-n').textContent = list.length;
     document.getElementById('ev-list').innerHTML = list.length
       ? `<div class="stock-head"><span>종목</span><span>현재 국면</span><span class="r">종가</span><span class="r">등락률</span><span>이벤트 · 패턴</span><span>해설</span><span class="r">최근 60일</span></div>${list.map(row).join('')}`
-      : '<div class="empty">오늘은 이벤트가 붙은 종목이 없어요.</div>';
+      : `<div class="empty">${day}에는 이벤트가 붙은 종목이 없어요.</div>`;
   }
   app.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', () => {
     state.ev = b.dataset.ev || null;
@@ -130,7 +131,7 @@ function render(sum, all) {
     if (!mine.length) { box.innerHTML = ''; return; }
     const moved = mine.filter((s) => s.d === 1).length;
     box.innerHTML = `<section class="card watch">
-      <div class="dist-head"><strong>내 종목 ${mine.length}개${moved ? ` 중 ${moved}개 오늘 국면이 바뀌었어요` : ''}</strong><span>이 브라우저에만 저장돼요</span></div>
+      <div class="dist-head"><strong>내 종목 ${mine.length}개${moved ? ` 중 ${moved}개는 ${day}에 국면이 바뀌었어요` : ''}</strong><span>이 브라우저에만 저장돼요</span></div>
       <div class="watch-row">${mine.map((s) => `<a class="watch-item${s.d === 1 ? ' moved' : ''}" href="stock.html?t=${s.t}"><span class="w-name">${esc(s.n)}</span>${badge(s.r)}<span class="w-days">${daysText(s.d)}</span>${starButton(s.t, s.n)}</a>`).join('')}</div>
     </section>`;
   };

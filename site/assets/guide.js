@@ -84,7 +84,7 @@ function render(sum) {
 
   <h2 class="sec-title">매일 처리 순서</h2>
   <div class="card pipeline">
-    ${[['일봉 수집', src], ['수정주가 반영', '액면분할·배당 등 이벤트 반영'], ['규칙 판정', '국면 · 태그 · 패턴<br>지표 계산'], ['AI 해설', '계산된 지표만 인용<br>숫자 대조 검증'], ['사이트 갱신', '하루 한 번<br>장 마감 데이터로']]
+    ${[['일봉 수집', src], ['수정주가 반영', '액면분할·배당 등 이벤트 반영'], ['규칙 판정', '국면 · 태그 · 패턴<br>지표 계산'], ['AI 해설', '계산된 지표만 인용<br>숫자 대조 검증'], ['사이트 갱신', '하루 한 번<br>전 거래일 데이터로']]
       .map(([t, d], i, a) => `<div class="pipe"><div class="p-no">${i + 1}</div><strong>${t}</strong><span>${d}</span></div>${i < a.length - 1 ? '<span class="pipe-arrow" aria-hidden="true">→</span>' : ''}`).join('')}
   </div>
   <div class="card exclude"><span aria-hidden="true" style="font-weight:800;color:var(--up)">⊘</span><span><strong>대상에서 빼는 종목</strong> · 우선주, 스팩, ETF·ETN, 리츠, 상장 120거래일 미만, 판정일 기준 거래정지 종목은 분류하지 않아요. 상장 120거래일 미만은 120일 이동평균선을 계산할 만큼 차트가 길지 않아서 빼요.</span></div>
@@ -95,7 +95,7 @@ function render(sum) {
     ${CHANGELOG.map(([v, d, what, check]) => `<div class="pt-row"><span><b>${v}</b><br><span class="small" style="color:var(--ink-3)">${d}</span></span><p>${what}</p><span class="rule">${check}</span></div>`).join('')}
   </div>
 
-  <p class="small" style="color:var(--ink-3);margin-top:14px">ATR은 최근 14일 평균 변동폭입니다. 종목마다 다른 변동성을 같은 잣대로 보려고 가격 폭 기준은 ATR 배수로 적습니다.</p>`;
+  <p class="small" style="color:var(--ink-3);margin-top:14px">ATR은 최근 14일 평균 변동폭이에요. 종목마다 다른 변동성을 같은 잣대로 보려고 가격 폭 기준은 ATR 배수로 적어요.</p>`;
 }
 
 render(null);
