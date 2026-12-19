@@ -5,10 +5,13 @@ set -euo pipefail
 
 sudo timedatectl set-timezone Asia/Seoul
 
+# make: 저장소 Makefile(make env/up 등), git: 저장소 받기
+sudo apt-get update && sudo apt-get install -y make git python3
+
 # Docker Engine + compose 플러그인 (공식 apt 저장소)
 if ! command -v docker >/dev/null; then
   sudo apt-get update
-  sudo apt-get install -y ca-certificates curl git
+  sudo apt-get install -y ca-certificates curl
   sudo install -m 0755 -d /etc/apt/keyrings
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   sudo chmod a+r /etc/apt/keyrings/docker.asc
