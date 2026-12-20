@@ -56,6 +56,8 @@ def do_export(date: dt.date | None) -> dt.date:
     with_comment = sum(1 for c in summary.get("changes", []) if c.get("headline"))
     print(f"내보내기 완료: 기준일 {as_of}, 종목 {out['stocks']}개, 오늘 변화 {out['changes']}건"
           f"(해설 붙은 것 {with_comment}건) → {out['path']}")
+    print(f"코스피 지수: {out['index_days']}거래일" if out.get("index_days")
+          else "코스피 지수: 없음(index.json 생략). market_index_daily 가 비었거나 sql/003 미적용인지 확인하세요.")
     if out["stocks"] == 0:
         raise SystemExit("내보낸 종목이 0개입니다. stock_master·daily_price 를 확인하세요.")
     return as_of
