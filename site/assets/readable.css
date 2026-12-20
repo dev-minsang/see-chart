@@ -191,3 +191,35 @@ a.pt-item:hover{background:var(--surface-2)}
 .ix-chart svg{display:block;max-width:100%}
 .land-index p.small{margin:4px 0 0}
 .ix-chart{margin-top:6px}
+
+/* 패턴 탐색: 종목과 차트를 크게, 설명은 목록 아래로 */
+.pcard{padding:14px 16px}
+.pcard strong{font-size:17px}
+.pcard svg{height:40px;margin:8px 0}
+.p-wide{margin-top:14px}
+.prow,.phead{grid-template-columns:minmax(150px,1.4fr) 130px 100px minmax(220px,1.8fr) 100px 80px minmax(140px,1.1fr);gap:14px;padding:14px 20px}
+.prow{min-height:92px}
+.phead{font-size:13px;font-weight:700;color:var(--ink-3);background:none;border-bottom:1px solid var(--line)}
+.prow .c-name{font-size:19px;font-weight:700;line-height:1.3}
+.prow .c-name .code{display:block;font-size:13.5px;font-weight:400;color:var(--ink-3)}
+.prow .c-quote{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:15px}
+.prow .c-quote b{font-size:18px;font-weight:700;color:var(--ink)}
+.prow .c-spark svg{display:block;width:100%;max-width:280px;height:auto}
+.prow .c-dist{font-size:16px;font-weight:700}
+.p-about{margin-top:16px}
+.p-about p{font-size:16px;line-height:1.75;color:var(--ink-2);max-width:46em}
+.p-about h3{font-size:17px;margin:22px 0 2px}
+.p-kinds{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px;font-size:15px;color:var(--ink-2)}
+.p-kinds b{color:var(--ink)}
+@media (max-width:760px){
+  .phead{display:none}
+  .prow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name quote" "st dist" "spark spark" "badge days";row-gap:8px;padding:16px}
+  .prow .c-name{grid-area:name}.prow .c-quote{grid-area:quote}.prow .c-st{grid-area:st}
+  .prow .c-dist{grid-area:dist;text-align:right}.prow .c-spark{grid-area:spark}
+  .prow .c-badge{grid-area:badge}.prow .c-days{grid-area:days}
+  .prow .c-spark svg{max-width:none}
+  .p-kinds{grid-template-columns:1fr}
+}
+@media (min-width:900px){
+  body:has(.p-wide) .wrap,body:has(.p-wide) .topbar-in,body:has(.p-wide) footer.site{max-width:1080px}
+}
